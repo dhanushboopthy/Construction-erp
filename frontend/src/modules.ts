@@ -59,6 +59,13 @@ export const MODULES: ModuleLink[] = [
     purpose: "Customers, their sites, credit limits and suppliers.",
   },
   {
+    path: "/projects",
+    label: "Projects",
+    shortcut: "j",
+    roles: ["owner", "accountant"],
+    purpose: "Customer jobs with contract value, progress against what is billed, and dates.",
+  },
+  {
     path: "/items",
     label: "Items",
     shortcut: "0",

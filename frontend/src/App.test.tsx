@@ -17,7 +17,7 @@ describe("App", () => {
 
   it("shows the sign-in form when there is no session", async () => {
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Sign in to the shop" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in to Buildora" })).toBeInTheDocument();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
   });
 });

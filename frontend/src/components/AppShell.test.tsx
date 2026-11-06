@@ -230,7 +230,7 @@ describe("Top bar user menu", () => {
 
     await user.click(within(menu).getByRole("button", { name: "Sign out" }));
     expect(calls.some((c) => c.method === "POST" && c.path === "/auth/logout")).toBe(true);
-    expect(await screen.findByRole("heading", { name: "Sign in to the shop" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Sign in to Buildora" })).toBeVisible();
     delete document.documentElement.dataset.theme;
     localStorage.clear();
   });

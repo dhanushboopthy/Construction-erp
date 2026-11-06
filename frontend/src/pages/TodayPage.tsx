@@ -5,7 +5,9 @@ import {
   CheckCircle2,
   Clock,
   HandCoins,
+  HardHat,
   Lightbulb,
+  PauseCircle,
   PiggyBank,
   Receipt,
   RotateCcw,
@@ -18,6 +20,7 @@ import { Link } from "react-router";
 
 import { usePendingEway } from "@/api/compliance";
 import { useStockOverview } from "@/api/ledger";
+import { useProjectCounts } from "@/api/projects";
 import { useReceivables, useWorkingCapital } from "@/api/receivables";
 import { useSegments, useToday } from "@/api/reports";
 import { useAuth } from "@/auth/AuthContext";
@@ -57,6 +60,7 @@ export function TodayPage() {
     enabled: role === "owner" && Boolean(t),
   });
 
+  const projectCounts = useProjectCounts(role !== "counter");
   const stockRows = stock.data ?? [];
   const outOfStock = stockRows.filter((s) => Number(s.quantity) <= 0);
   const returns = t ? Number(t.returns_today) : 0;
@@ -234,6 +238,40 @@ export function TodayPage() {
       ) : null}
 
       <div className={styles.kpis}>{cards}</div>
+
+      {projectCounts.data && projectCounts.data.total > 0 ? (
+        <div className={styles.kpis} role="group" aria-label="Projects">
+          <KpiCard
+            label="Active Projects"
+            value={String(projectCounts.data.in_progress)}
+            icon={HardHat}
+            tone="info"
+            href="/projects?status=in_progress"
+          />
+          <KpiCard
+            label="Completed"
+            value={String(projectCounts.data.completed)}
+            icon={CheckCircle2}
+            tone="good"
+            href="/projects?status=completed"
+          />
+          <KpiCard
+            label="Needs Attention"
+            value={String(projectCounts.data.at_risk)}
+            icon={AlertTriangle}
+            tone={projectCounts.data.at_risk > 0 ? "critical" : "good"}
+            href="/projects?status=at_risk"
+            note={projectCounts.data.at_risk > 0 ? "At risk" : "None at risk"}
+          />
+          <KpiCard
+            label="On Hold"
+            value={String(projectCounts.data.on_hold)}
+            icon={PauseCircle}
+            tone="warn"
+            href="/projects?status=on_hold"
+          />
+        </div>
+      ) : null}
 
       {role !== "counter" ? <DuesTable /> : null}
 

@@ -48,7 +48,7 @@ describe("a temporary password (set by Duolink when it onboarded the company)", 
     await user.clear(screen.getByLabelText("New password again"));
     await user.type(screen.getByLabelText("New password again"), "brand-new-pass-1");
     await user.click(screen.getByRole("button", { name: "Change password" }));
-    expect(await screen.findByRole("heading", { name: "Sign in to the shop" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Sign in to Buildora" })).toBeVisible();
     expect(screen.getByText("Password changed. Sign in with the new one.")).toBeVisible();
     expect(calls.find((c) => c.path === "/auth/change-password")?.body).toEqual({
       current_password: "temp-pass-123",

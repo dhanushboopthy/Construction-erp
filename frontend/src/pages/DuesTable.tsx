@@ -1,6 +1,9 @@
+import { Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
 import { useReceivables } from "@/api/receivables";
+import { useAuth } from "@/auth/AuthContext";
+import { Button } from "@/components/Button";
 import { DataTable, PrimaryCell, type Column } from "@/components/DataTable";
 import { ProgressBar } from "@/components/ProgressBar";
 import { StatusPill } from "@/components/StatusPill";
@@ -84,6 +87,8 @@ export function DuesTable() {
   const report = useReceivables();
   const filters = useTableFilters();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canBill = user?.role === "owner" || user?.role === "counter";
   const all = report.data ? prepareDues(report.data.rows, filters) : [];
   const shown = all.slice(0, TOP);
 
@@ -94,9 +99,16 @@ export function DuesTable() {
           <h2 id="dues-title">Customer dues</h2>
           <p className={styles.sub}>Who owes the shop money, most overdue first.</p>
         </div>
-        <Link to="/reports/receivables" className={styles.viewAll}>
-          View all dues
-        </Link>
+        <div className={styles.headActions}>
+          <Link to="/reports/receivables" className={styles.viewAll}>
+            View all dues
+          </Link>
+          {canBill ? (
+            <Button variant="primary" onClick={() => void navigate("/sales/new")}>
+              <Plus size={18} aria-hidden="true" /> New Bill
+            </Button>
+          ) : null}
+        </div>
       </header>
       <TableToolbar
         filters={filters}

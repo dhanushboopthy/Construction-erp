@@ -207,6 +207,19 @@ New platform audit actions: `numbering_set`, `company_data_deleted`, `company_da
 
 The service worker never caches anything under `/api`.
 
+## Endpoints (projects, B19)
+
+Owner and accountant only; counter staff get 403 on every route (contract value is money they never see).
+
+| Method | Path | What |
+| --- | --- | --- |
+| GET | `/projects?q=&status=` | Projects newest first: `id, name, party_id, party_name, site_id, site_name, contract_value, billed, progress_pct, start_date, end_date, on_hold, completed_on, status, notes`. `status` is `in_progress`, `at_risk`, `completed` or `on_hold`, worked out on each read |
+| GET | `/projects/counts` | `{in_progress, at_risk, completed, on_hold, total}` for the dashboard cards |
+| POST | `/projects` | `{name, party_id, site_id, contract_value, start_date, end_date?, notes?}`. 404 if the site is not the customer's; 422 `DATES_OUT_OF_ORDER`; 409 `PROJECT_EXISTS` |
+| GET/PATCH | `/projects/{id}` | PATCH: `name, contract_value, start_date, end_date, clear_end_date, on_hold, completed` (true marks completed today, false reopens), `notes`. The customer and site never change |
+
+`GET /invoices` rows also carry `amount_due` and `payment_status` (`paid`, `partial`, `unpaid`), and the list takes `payment_status=`.
+
 ## Endpoints (keyboard shortcuts, per user)
 
 Any signed-in company role, for themselves only. Only changes are stored; the defaults live in the

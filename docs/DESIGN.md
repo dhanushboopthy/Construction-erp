@@ -9,15 +9,24 @@ search results.
 
 ## Look
 
-**Next:** the "Buildora" refresh ([UI_BUILDORA_PLAN](UI_BUILDORA_PLAN.md), mock-ups in
-`docs/design/buildora/`) is planned and replaces this section task by task. Until a task ships,
-what follows is the shipped look.
+"Buildora" (mock-ups in `docs/design/buildora/`; decisions D1–D16 in
+[UI_BUILDORA_PLAN](UI_BUILDORA_PLAN.md)): a warm-cream canvas (`#FFF8F2`), white cards with
+radius 16 and one soft shadow, a navy sidebar in both themes, and orange. There are two oranges
+and they are not interchangeable:
 
-"Site navy" (from the owner's reference, October 2026; plan in
-[UI_REFACTOR_PLAN](UI_REFACTOR_PLAN.md)): a cool-grey canvas, white cards with radius 12 and one
-soft shadow, a navy sidebar in both themes, and a single orange accent for actions, links and the
-active marker. Status uses green, amber and red, always with a word. There are no gradients and no
-coloured glow. Small labels are uppercase with wide tracking; figures are large and extra-bold.
+- **Brand orange** (`--color-brand-orange` `#F97316`, running to `--color-brand-orange-end`
+  `#EA580C` in `--gradient-accent`) is for the primary button and the active nav pill, with a bold
+  white label of 16 px or more. This is the one documented contrast exception (below).
+- **Accent** (`--color-accent` `#C2410C`) is for links, small text, outline icons, focus rings and
+  anything else that must meet 4.5:1. Soft tints of it (`--color-accent-tile`, `-soft`) sit behind
+  icon tiles, the selected row and the bill total band.
+
+Status uses green, amber, red and a blue `info` tone, always as a tinted pill with an icon and a
+word. Gradients appear only in the named `--gradient-*` tokens and only in named places (the
+primary button, sign-in background and waves, header art fade, sidebar foot); never behind
+figures, table rows or fields, and none in print. `tokens.test.ts` fails on a gradient anywhere
+else and on any glow. Small labels are uppercase with wide tracking; figures are large and
+extra-bold. Illustrations are decorative (`aria-hidden`), self-hosted, with a dark variant.
 
 **Frame.** Navy sidebar, 240 px wide. Brand block: the shop's logo on a white plate, or, without one, an orange tile with its initials
 (`BrandMark`), the business name from `GET /tenant` (the product name "Construction ERP" stands in until it arrives)
@@ -65,8 +74,10 @@ focus.
 
 **Light and dark.** A sun/moon button switches and remembers the choice per computer; until
 someone picks, the app follows the operating system (`public/theme-init.js` applies it before
-paint). Both themes are designed: dark is not the light theme inverted. In dark the accent turns
-light orange (`#FB923C`) and the text on it navy, and status pills become tinted instead of solid.
+paint). Both themes are designed: dark is not the light theme inverted. In dark the accent and the
+brand orange turn light orange (`#FB923C`) and the text on them navy (so the exception below does
+not apply in dark), cards sit on `--color-surface` over the navy canvas, and the tints
+(`--color-accent-tile`, `--color-total-band`, pills) become translucent orange or status colours.
 
 **Focus.** Every focusable element gets a solid 3 px orange ring (`--color-focus`, at least 3:1
 on white, the canvas and dark surfaces). Inside the sidebar the ring switches to the bright orange
@@ -74,60 +85,86 @@ so it shows on navy.
 
 ## Tokens (`frontend/src/styles/tokens.css`)
 
-| Token | Light / dark | Use |
-| --- | --- | --- |
-| `--color-bg` | `#F3F5F8` / `#0B1220` | Page canvas (cool grey) |
-| `--color-surface` | `#FFFFFF` / `#131D2E` | Cards, tables, forms |
-| `--color-surface-raised` | `#FFFFFF` / `#1A2639` | Menus, dialogs |
-| `--color-fill` | `#EEF1F6` / `#1D2A3F` | Tracks, segmented controls, grey buttons |
-| `--color-hover` | navy 4% / white 5% | Row and menu hover on content |
-| `--color-label` | `#0F1E33` / `#E8EDF5` | Text (navy) |
-| `--color-secondary` | `#5B6678` / `#9AA6B8` | Labels, secondary text |
-| `--color-separator` | `#E1E6EE` / `#243247` | Hairlines |
-| `--color-control-border` | `#76839A` / `#6B7A91` | Input borders, quiet chart bars (3:1 non-text floor) |
-| `--color-sidebar`, `-active` | `#0F1E33`, `#1E3354` / `#08111F`, `#18294A` | Sidebar and its active block (navy in both themes) |
-| `--color-on-sidebar`, `-muted` | `#FFFFFF`, `#A9B4C6` / `#FFFFFF`, `#94A3B8` | Sidebar text and icons; tagline, section labels |
-| `--color-sidebar-hover`, `-line` | white 7% / 12% | Sidebar hover and dividers |
-| `--color-accent` | `#C2410C` / `#FB923C` | Primary buttons, links, active marks |
-| `--color-accent-strong` | `#9A3412` / `#FDBA74` | Hover on accent |
-| `--color-on-accent` | `#FFFFFF` / `#0B1220` | Text on accent: white on light, navy on dark |
-| `--color-accent-bright` | `#F97316` / `#FB923C` | Decorative: brand tile, alert dot, count badge, sidebar marker; text on it is navy (`--color-on-accent-bright`) |
-| `--color-hero` | `#0F1E33` / `#1E3354` | The bill total card (white text) |
-| `--color-good` / `-warn` / `-critical` | `#15803D` `#B45309` `#B91C1C` / `#4ADE80` `#FBBF24` `#F87171` | Status, always with a word; `-soft` tints badges and alerts |
-| `--color-neutral-pill` | `#64748B` / `#94A3B8` | "Cash customer", "Draft", "No data" |
-| `--pill-{good,warn,critical,neutral,accent}-bg` / `-fg` | solid + white / tint + status colour | Status pills (component in T2): solid in light, tinted in dark |
-| `--color-series-1..4` | orange, navy, slate, light slate / orange, steel blue, slate, dark slate | Chart series (sales by segment); replaces the old `--color-chart-*` |
-| `--sidebar-width` | 240 px; 72 px below 1200 px | Sidebar column |
-| `--shadow-card`, `--shadow-raised` | soft navy shadow / ring + black | Cards; menus and dialogs. No glow |
+| Token                                                        | Light / dark                                                             | Use                                                                                                                                   |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--color-bg`                                                 | `#FFF8F2` / `#0B1220`                                                    | Page canvas (warm cream in light)                                                                                                     |
+| `--color-bg-warm`, `--color-band`                            | `#FDEEE2`, `#F8F1EA` / `#141C2B`, `#1A2639`                              | Header art fade; table header and summary bands                                                                                       |
+| `--color-surface`                                            | `#FFFFFF` / `#131D2E`                                                    | Cards, tables, forms                                                                                                                  |
+| `--color-surface-raised`                                     | `#FFFFFF` / `#1A2639`                                                    | Menus, dialogs                                                                                                                        |
+| `--color-fill`, `--color-fill-hover`                         | `#F8F1EA`, `#EFE5DA` / `#1D2A3F`, `#26354D`                              | Tracks, segmented controls, grey buttons                                                                                              |
+| `--color-hover`                                              | navy 4% / white 5%                                                       | Row and menu hover on content                                                                                                         |
+| `--color-label`                                              | `#0F1E33` / `#E8EDF5`                                                    | Text (navy)                                                                                                                           |
+| `--color-secondary`                                          | `#5B6678` / `#9AA6B8`                                                    | Labels, secondary text                                                                                                                |
+| `--color-separator`                                          | `#F0E6DC` / `#243247`                                                    | Hairlines                                                                                                                             |
+| `--color-control-border`                                     | `#76839A` / `#6B7A91`                                                    | Input borders, quiet chart bars (3:1 non-text floor)                                                                                  |
+| `--color-sidebar`, `-active`                                 | `#0F1E33`, `#1E3354` / `#08111F`, `#18294A`                              | Sidebar and its active block (navy in both themes)                                                                                    |
+| `--color-on-sidebar`, `-muted`                               | `#FFFFFF`, `#A9B4C6` / `#FFFFFF`, `#94A3B8`                              | Sidebar text and icons; tagline, section labels                                                                                       |
+| `--color-sidebar-hover`, `-line`                             | white 7% / 12%                                                           | Sidebar hover and dividers                                                                                                            |
+| `--color-accent`                                             | `#C2410C` / `#FB923C`                                                    | Primary buttons, links, active marks                                                                                                  |
+| `--color-accent-strong`                                      | `#9A3412` / `#FDBA74`                                                    | Hover on accent                                                                                                                       |
+| `--color-on-accent`                                          | `#FFFFFF` / `#0B1220`                                                    | Text on accent: white on light, navy on dark                                                                                          |
+| `--color-accent-bright`                                      | `#F97316` / `#FB923C`                                                    | Decorative: brand tile, alert dot, count badge, sidebar marker; text on it is navy (`--color-on-accent-bright`)                       |
+| `--color-brand-orange`, `-end`                               | `#F97316`, `#EA580C` / `#FB923C`, `#F97316`                              | Primary button (`--gradient-accent`) and active nav pill only; label is `--color-on-brand-orange` (white / navy), bold, 16 px or more |
+| `--color-accent-tile`, `--color-total-band`                  | `#FFEDD5` / orange 16%                                                   | Icon tiles (orange outline icon on it) and the bill total band (label text on it)                                                     |
+| `--color-hero`                                               | `#0F1E33` / `#1E3354`                                                    | The navy summary card (white text)                                                                                                    |
+| `--color-good` / `-warn` / `-critical`                       | `#15803D` `#B45309` `#B91C1C` / `#4ADE80` `#FBBF24` `#F87171`            | Status, always with a word; `-soft` tints badges and alerts                                                                           |
+| `--color-neutral-pill`                                       | `#64748B` / `#94A3B8`                                                    | "Cash customer", "Draft", "No data"                                                                                                   |
+| `--pill-{good,warn,critical,neutral,accent,info}-bg` / `-fg` | light tint + status colour / translucent tint + lighter status colour    | Status pills, tinted in both themes. `info` (blue) is rare: "Completed"-type states                                                   |
+| `--color-series-1..4`                                        | orange, navy, slate, light slate / orange, steel blue, slate, dark slate | Chart series (sales by segment); replaces the old `--color-chart-*`                                                                   |
+| `--sidebar-width`, `--topbar-height`                         | 256 px (72 px below 1200 px), 76 px                                      | Sidebar column, top bar                                                                                                               |
+| `--radius-card`, `--radius-control`                          | 16 px, 10 px                                                             | Cards; inputs and buttons                                                                                                             |
+| `--shadow-card`, `--shadow-raised`                           | soft navy shadow / ring + black                                          | Cards; menus and dialogs. No glow                                                                                                     |
 
 **Contrast (light / dark).** Measured from the token values (WCAG 2.x); the test
 `src/styles/tokens.test.ts` fails if any pair drops below its floor, so this table cannot drift.
 
-| Pair | Ratio | Floor |
-| --- | --- | --- |
-| label on canvas / on card | 15.3 / 15.9 and 16.7 / 14.4 | 4.5 |
-| secondary on canvas / card / fill | 5.3 / 7.6, 5.8 / 6.9, 5.1 / 5.9 | 4.5 |
-| accent (link, text) on card / canvas | 5.2 / 7.5 and 4.7 / 8.3 | 4.5 |
-| accent on its soft tint | 4.6 / 5.7 | 4.5 |
-| `on-accent` on accent / accent-strong (button, hover) | 5.2 / 8.3 and 7.3 / 11.1 | 4.5 |
-| navy on bright orange (brand tile, badge) | 6.0 / 7.4 | 4.5 |
-| good, warn, critical on card | 5.0 / 9.7, 5.0 / 10.1, 6.5 / 6.1 | 4.5 |
-| good, warn, critical on their `-soft` tint | 4.5 / 7.2, 4.6 / 7.5, 5.7 / 5.0 | 4.5 |
-| pill text: good, warn, critical, neutral | 5.0 / 7.2, 5.0 / 7.5, 6.5 / 5.0, 4.8 / 5.0 | 4.5 |
-| white on sidebar / active block | 16.7 / 18.9 and 12.7 / 14.4 | 4.5 |
-| muted sidebar text on sidebar / active block | 8.0 / 7.4 and 6.1 / 5.6 | 4.5 |
-| white on the bill total card | 16.7 / 12.7 | 4.5 |
-| control border on card / canvas / fill | 3.8 / 3.9, 3.5 / 4.3, 3.4 / 3.3 | 3 |
-| focus ring on card / canvas | 5.2 / 7.5 | 3 |
-| bright orange on sidebar (marker, focus) | 6.0 / 8.4 | 3 |
-| status colours, accent and series 1–3 as graphics on card | 4.8 or more | 3 |
+| Pair                                                       | Light                        | Dark                         | Floor     |
+| ---------------------------------------------------------- | ---------------------------- | ---------------------------- | --------- |
+| label on canvas                                            | 15.9                         | 15.9                         | 4.5       |
+| label on card                                              | 16.7                         | 14.4                         | 4.5       |
+| label on the bill total band (`--color-total-band`)        | 14.6                         | 10.9                         | 4.5       |
+| secondary on canvas                                        | 5.5                          | 7.6                          | 4.5       |
+| secondary on card                                          | 5.8                          | 6.9                          | 4.5       |
+| secondary on fill / on band                                | 5.2 / 5.2                    | 5.9 / 6.2                    | 4.5       |
+| accent (link, text) on card                                | 5.2                          | 7.5                          | 4.5       |
+| accent on canvas                                           | 4.9                          | 8.3                          | 4.5       |
+| accent on its icon tile (`--color-accent-tile`)            | 4.5                          | 5.7                          | 4.5       |
+| accent on its soft tint                                    | 4.6                          | 5.7                          | 4.5       |
+| `on-accent` on accent / accent-strong (flat button, hover) | 5.2 / 7.3                    | 8.3 / 11.1                   | 4.5       |
+| navy on decorative orange (brand tile, badge)              | 6.0                          | 7.4                          | 4.5       |
+| good, warn, critical on card                               | 5.0, 5.0, 6.5                | 9.7, 10.1, 6.1               | 4.5       |
+| pill text: good, warn, critical, neutral, accent, info     | 4.6, 4.5, 5.3, 6.9, 4.5, 5.5 | 7.2, 7.5, 5.0, 5.0, 5.7, 6.6 | 4.5       |
+| white on sidebar                                           | 16.7                         | 18.9                         | 4.5       |
+| muted sidebar text on sidebar                              | 8.0                          | 7.4                          | 4.5       |
+| on-hero / muted on the navy summary card                   | 16.7 / 8.0                   | 12.7 / 6.9                   | 4.5       |
+| **Exception:** white on brand orange `#F97316`             | **2.8** (test floor 2.7)     | navy on `#FB923C`: 8.3       | see below |
+| **Exception:** white on brand orange end `#EA580C`         | **3.6** (test floor 3.5)     | navy on `#F97316`: 6.7       | see below |
+| control border on card / canvas / band                     | 3.8 / 3.6 / 3.4              | 3.9 / 4.3 / not tested       | 3         |
+| control border on fill                                     | 3.4                          | 3.3                          | 3         |
+| focus ring on card / canvas                                | 5.2 / 4.9                    | 7.5 / 8.3                    | 3         |
+| bright orange on sidebar (marker, focus)                   | 6.0                          | 8.4                          | 3         |
+| status colours, accent and series 1–3 as graphics on card  | 4.8 or more                  | 3 or more                    | 3         |
+
+**The orange contrast exception (D5).** The owner chose the mock-up's orange exactly. White on
+`#F97316` is 2.8:1 and on `#EA580C` 3.6:1, below the 4.5:1 floor of principle 6. The exception is
+limited to these two pairs (`--color-on-brand-orange` on `--color-brand-orange` and
+`--color-brand-orange-end`), to bold labels of 16 px or more, in light mode only. In
+`tokens.test.ts` they are in `BRAND_ORANGE_PAIRS`, held at the measured ratio (2.7 and 3.5 in light)
+so they cannot get worse, while dark mode must meet the full 4.5. In `npm run qa`, axe's
+colour-contrast rule is off only for elements carrying `data-brand-orange`, and nowhere else.
+Links, small text, pills and focus rings never use brand orange; they use `--color-accent`.
+
+**Fallback: navy text on the orange.** If counter staff find the white labels hard to read, set
+`--color-on-brand-orange` to `--color-label` navy (`#0F1E33`) in light. That is one token, and the
+pair becomes 6.0:1 on `#F97316` and 4.7:1 on `#EA580C`, which meets the floor; then delete the
+exception from `BRAND_ORANGE_PAIRS` and the `data-brand-orange` marker.
 
 **Type:** Plus Jakarta Sans (variable), self-hosted so counter PCs work offline; one family for
 everything. Titles 800 weight with tight tracking; small labels 700, uppercase, +0.08em. Numbers
 use tabular figures (`.num`).
 
-**Shape:** radius 8 (controls), 12 (cards, menus, dialogs), 999 (pills). `--radius-lg` equals
-`--radius-md` for now so existing rules keep working. Spacing on a 4-px scale. Icons are Lucide
+**Shape:** radius 10 (controls), 12 (menus, dialogs), 16 (cards, `--radius-card`), 999 (pills).
+`--radius-lg` equals `--radius-md` so existing rules keep working. Spacing on a 4-px scale. Icons are Lucide
 (`lucide-react`), 18–20 px, stroke ~1.9. Motion 150–250 ms, ease-out; the only entrance animation
 is the chart bars and stock bars growing in; reduced motion turns every animation and transition
 off (`animation: none`, not a zero-length one, so a delayed bar is never held hidden).
@@ -160,24 +197,29 @@ control-border grey). Change them together with the tokens.
 
 Build screens from these; each has tests for its states, keyboard use and accessible names.
 
-| Component | What it is | Rules |
-| --- | --- | --- |
-| `PageHeader` | Eyebrow (shop or section), title (`<h1>`), subtitle, actions slot on the right | One per screen. The title is the only `<h1>` |
-| `KpiCard` | Label, big tabular value, icon tile coloured by tone, optional note, optional progress bar, optional link | With `href` the whole card is one link. The bar is `role="progressbar"` with `aria-valuenow/min/max` and the percentage written beside it. The value shrinks with the card so a long amount fits |
-| `StatusPill` | Icon and word on a tone: good, warn, critical, neutral, accent | `label` is required (a pill without text does not type-check). Solid in light, tinted in dark |
-| `BrandMark` | The shop's logo, or its initials on a tile; the page supplies the tile (size, shape) | Decorative (`aria-hidden`, the name is beside it). The logo sits on `--color-logo-plate` (white) so any logo reads in both themes. If the image fails to load, the initials stand in |
-| `Avatar` | Initials in a circle, navy or orange picked from the name, 32 or 40 px | Decorative next to a name; give `label` when it stands alone |
-| `ProgressBar` | A bar with its percentage beside it, `role="progressbar"` | Used by `KpiCard` and the credit-used column |
-| `DataTable` | The list pattern: 64 px rows, two-line first cell (`PrimaryCell`), right-aligned tabular figures, status column, chevron, sticky header | With `onOpen`: Up/Down between rows, Enter opens, click opens, the selected row has the accent marker. Draws loading, error (with retry) and empty states |
-| `TableToolbar` + `useTableFilters` | Search (waits for a pause in typing; `/` focuses it), status `<select>`, optional date range | Filters live in the URL (`?q=&status=&from=&to=`), so Back, reload and a pasted link keep them |
-| `Button` | `primary` (orange, one per screen), `secondary` (outlined), `ghost` (text only) | Radius 8; always `type="button"` unless it submits |
-| `Field` family | Label above, hint and error under, 8 px radius, 3 px focus ring | Error and hint are linked with `aria-describedby`; a field error turns the border red |
-| `Segmented` | One choice out of a few, always visible | A radio group: one tab stop, arrows, Home and End |
-| Tabs (`styles.tabs` in `Ledger.module.css`) | Route tabs as a segmented strip | Used by the Reports, Stock, Rates, Transport and Settings layouts |
+| Component                                   | What it is                                                                                                                              | Rules                                                                                                                                                                                                                      |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PageHeader`                                | Eyebrow (shop or section), title (`<h1>`), subtitle, actions slot on the right                                                          | One per screen. The title is the only `<h1>`                                                                                                                                                                               |
+| `KpiCard`                                   | Label, big tabular value, icon tile coloured by tone, optional note, optional progress bar, optional link                               | With `href` the whole card is one link. The bar is `role="progressbar"` with `aria-valuenow/min/max` and the percentage written beside it. The value shrinks with the card so a long amount fits                           |
+| `StatusPill`                                | Icon and word on a tone: good, warn, critical, neutral, accent                                                                          | `label` is required (a pill without text does not type-check). Solid in light, tinted in dark                                                                                                                              |
+| `Card`                                      | White card, `--radius-card`, one shadow; optional title with an orange outline icon and an actions slot                                 | With a title it is a labelled region (`<h2>`); without one it is a plain box. The icon is decorative                                                                                                                       |
+| `Breadcrumb`                                | `<nav aria-label="Breadcrumb">` of links, ending in the current page                                                                    | Last item has `aria-current="page"` and is not a link                                                                                                                                                                      |
+| `SplitButton`                               | Primary action plus an arrow button that opens a menu of related actions                                                                | Arrow is `aria-haspopup="menu"` with `aria-expanded`; Up/Down open and move, Enter picks, Escape closes and returns focus                                                                                                  |
+| `BrandMark`                                 | The shop's logo, or its initials on a tile; the page supplies the tile (size, shape)                                                    | Decorative (`aria-hidden`, the name is beside it). The logo sits on `--color-logo-plate` (white) so any logo reads in both themes. If the image fails to load, the initials stand in                                       |
+| `Avatar`                                    | Initials in a circle, navy or orange picked from the name, 32 or 40 px                                                                  | Decorative next to a name; give `label` when it stands alone                                                                                                                                                               |
+| `ProgressBar`                               | A bar with its percentage beside it, `role="progressbar"`                                                                               | Used by `KpiCard` and the credit-used column                                                                                                                                                                               |
+| `DataTable`                                 | The list pattern: 64 px rows, two-line first cell (`PrimaryCell`), right-aligned tabular figures, status column, chevron, sticky header | With `onOpen`: Up/Down between rows, Enter opens, click opens, the selected row has the accent marker. With `rowActions`: Left/Right move between a row's icon buttons. Draws loading, error (with retry) and empty states |
+| `TableToolbar` + `useTableFilters`          | Search (waits for a pause in typing; `/` focuses it), status `<select>`, optional date range                                            | Filters live in the URL (`?q=&status=&from=&to=`), so Back, reload and a pasted link keep them                                                                                                                             |
+| `Button`                                    | `primary` (orange, one per screen), `secondary` (outlined), `ghost` (text only)                                                         | Radius 8; always `type="button"` unless it submits                                                                                                                                                                         |
+| `Field` family                              | Label above, hint and error under, 8 px radius, 3 px focus ring                                                                         | Error and hint are linked with `aria-describedby`; a field error turns the border red                                                                                                                                      |
+| `Segmented`                                 | One choice out of a few, always visible                                                                                                 | A radio group: one tab stop, arrows, Home and End                                                                                                                                                                          |
+| Tabs (`styles.tabs` in `Ledger.module.css`) | Route tabs as a segmented strip                                                                                                         | Used by the Reports, Stock, Rates, Transport and Settings layouts                                                                                                                                                          |
 
-`Metric` (the KPI-catalogue figure with a formula tooltip) stays on the report screens until T7
-moves them to `KpiCard`. `Ledger.module.css` keeps the dense editable tables (bill lines, setup
-lists); `DataTable` is for read-and-open lists and is adopted screen by screen in T4 and T5.
+`Metric` (the KPI-catalogue figure with a formula tooltip) stays on the stock and report screens;
+only the dashboard uses `KpiCard`. `Ledger.module.css` keeps the dense editable tables (bill
+lines, setup lists) and the report tables; `DataTable` is for read-and-open lists (sales,
+purchases, payments, parties, items, stock, transfers, trips, projects) and a list screen moves
+to it only when its rows open something.
 
 ## Patterns
 
@@ -258,7 +300,6 @@ row buttons already give the keyboard a way in and the first Tab must land on th
 **Tinted nav items** (the current Settings section) use `--color-accent-strong` for text: the
 plain accent is 4.3:1 on its own tint over the page background. `tokens.test.ts` checks pairs
 over the page background as well as over a card.
-
 
 **Shop logo.** The owner uploads it in Settings › Shop details (`LogoSection`): a square PNG
 (32 to 2048 px) or a plain SVG, up to 200 KB, replaced or removed at once, not part of "Save shop

@@ -76,6 +76,8 @@ Each rule becomes at least one automated test. "Setting" means the value lives i
 | B17 | Weighbridge slips and delivery proof are attached to purchases, sales and trips. | M11 |
 | B18 | Transport is by hired vehicles today. Freight is payable to the vehicle owner. Vehicles carry an `is_own` flag for the future. | M9 |
 
+| B19 | Projects. A project is a customer's job at one of their sites, with a contract value, a start date and an optional end date. **Progress** = value billed to that site ÷ contract value, as a percentage (it can pass 100). **Billed** = taxable value of the bills to the site, less the credit notes issued on them; GST is not counted. **Status** is worked out, never typed, except On Hold and Completed, which the owner or accountant sets: Completed beats On Hold, which beats At Risk (the day after the end date has passed, or more billed than the contract); otherwise In Progress. Contract value, billed value and progress are for owner and accountant only; counter staff get 403 on every project route and no menu item. A project's customer and site are chosen once and kept. **Proposed by Duolink from the Buildora mock-ups; the owner has not yet confirmed these rules** (see GAP_ANALYSIS). | `domain/projects.py`, `services/projects.py` |
+
 Gap-fix rules added in 1.1 (details and status in GAP_ANALYSIS.md): G1 GST out of cost ·
 G2 rates exclusive of GST by default · G3 rounding · G4 16-character numbers · G5 place of
 supply · G6 company-wide average cost · G7 theoretical weight per piece · G8 brands ·
@@ -1402,6 +1404,7 @@ confirm AS 2).
 | Sales [6] | `sales_invoice`, `sales_line` | number, financial_year, location_id, party_id, site_id, bill_to, ship_to, place_of_supply, supply_kind, supply_type (B2B/B2C), invoice_date, due_date, totals, round_off, pending_balance_at_billing, idempotency_key (G19); line: item, qty, unit, rate, rate_source, discount, taxable, cgst/sgst/igst, fulfilment_source |
 | Money [7] | `payment`, `payment_allocation` | party, site, location, amount, mode, reference, date, idempotency_key; allocation to invoice or purchase |
 | Money [7] | `approval` | action, document, reason, requested_by, approved_by (G18) |
+| Projects (B19) | `project` | name (unique per company), party_id, site_id (both RESTRICT), contract_value ≥ 0, start_date, end_date (≥ start), on_hold, completed_on, notes; row-level security as every business table |
 
 Derived views: `v_stock` (qty per item per location, company-wide average cost),
 `v_party_ledger` (receivable/payable per party and site, aging 0–30/31–60/60+),

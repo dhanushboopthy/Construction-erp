@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { DataTable, PrimaryCell, type Column } from "./DataTable";
+import { Ellipsis, Eye, Printer } from "lucide-react";
+
+import { DataTable, PrimaryCell, RowIconButton, type Column } from "./DataTable";
 
 interface Row {
   id: number;
@@ -130,5 +132,33 @@ describe("DataTable", () => {
 
     render(<DataTable {...base} onOpen={() => undefined} />);
     expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  it("moves between a row's action buttons with Left and Right and stops at the ends", async () => {
+    const user = userEvent.setup();
+    render(
+      <DataTable
+        {...base}
+        rowActions={(r) => (
+          <>
+            <RowIconButton label={`View ${r.name}`} icon={Eye} onClick={() => undefined} />
+            <RowIconButton label={`Print ${r.name}`} icon={Printer} onClick={() => undefined} />
+            <RowIconButton label={`More ${r.name}`} icon={Ellipsis} onClick={() => undefined} />
+          </>
+        )}
+      />,
+    );
+    const view = screen.getByRole("button", { name: "View Ravi Traders" });
+    const print = screen.getByRole("button", { name: "Print Ravi Traders" });
+    const more = screen.getByRole("button", { name: "More Ravi Traders" });
+    view.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(print).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(more).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(more).toHaveFocus();
+    await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    expect(view).toHaveFocus();
   });
 });

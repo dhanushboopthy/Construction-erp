@@ -4,6 +4,7 @@ import { toFormError, type FormError } from "@/api/errors";
 import { useCreateLocation, useLocations, useUpdateLocation } from "@/api/setup";
 import type { Location, LocationKind } from "@/api/types";
 import { Button } from "@/components/Button";
+import { StatusPill } from "@/components/StatusPill";
 import { CheckField, SelectField, TextAreaField, TextField } from "@/components/Field";
 import { moveRowFocus } from "@/hooks/useKeys";
 import { useShortcut } from "@/shortcuts/ShortcutsContext";
@@ -120,9 +121,10 @@ export function LocationsPage() {
                     </td>
                     <td>{l.phone ?? "—"}</td>
                     <td className={styles.status}>
-                      <span className={l.is_active ? styles.statusActive : styles.statusInactive}>
-                        {l.is_active ? "Active" : "Inactive"}
-                      </span>
+                      <StatusPill
+                        tone={l.is_active ? "good" : "neutral"}
+                        label={l.is_active ? "Active" : "Inactive"}
+                      />
                     </td>
                   </tr>
                 ))}

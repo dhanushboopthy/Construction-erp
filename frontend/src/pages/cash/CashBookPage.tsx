@@ -13,6 +13,7 @@ import type { CashEntry, CashEntryKind, PaymentMode } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { ApprovalPrompt } from "@/components/ApprovalPrompt";
 import { Button } from "@/components/Button";
+import { PageHeader } from "@/components/PageHeader";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { useShops } from "@/hooks/useShops";
@@ -153,9 +154,7 @@ export function CashBookPage() {
 
   return (
     <section aria-labelledby="cash-title" className={styles.page}>
-      <h1 id="cash-title" className={styles.title}>
-        Cash book
-      </h1>
+      <PageHeader eyebrow="Money" title="Cash book" titleId="cash-title" />
       <div className={styles.filters}>
         {single ? null : (
           <SelectField label="Shop" value={place} onChange={(e) => setShopId(e.target.value)}>

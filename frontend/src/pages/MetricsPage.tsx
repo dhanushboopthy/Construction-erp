@@ -1,5 +1,6 @@
 import { useKpiDefinitions } from "@/api/finance";
 import styles from "@/components/Ledger.module.css";
+import { PageHeader } from "@/components/PageHeader";
 
 const GOOD = {
   up: "Higher is better",
@@ -15,9 +16,7 @@ export function MetricsPage() {
   const defs = useKpiDefinitions();
   return (
     <section aria-labelledby="metrics-title" className={styles.page}>
-      <h1 id="metrics-title" className={styles.title}>
-        Metrics explained
-      </h1>
+      <PageHeader eyebrow="Help" title="Metrics explained" titleId="metrics-title" />
       <p className={styles.note}>
         What each figure means and how it is worked out, with an example from a shop like yours. The
         plain-words glossary is in{" "}

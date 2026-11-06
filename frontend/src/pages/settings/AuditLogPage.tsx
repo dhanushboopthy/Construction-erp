@@ -5,6 +5,7 @@ import { useUsers } from "@/api/setup";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { Button } from "@/components/Button";
+import { Pager } from "@/components/Pager";
 import { formatDateTime } from "@/lib/format";
 import { scrollRegion } from "@/components/scrollRegion";
 
@@ -142,24 +143,13 @@ export function AuditLogPage() {
               <p className={styles.empty}>Nothing matches these filters.</p>
             ) : null}
           </div>
-          <div className={styles.actions}>
-            <Button
-              disabled={filter.offset === 0}
-              onClick={() => setFilter((f) => ({ ...f, offset: Math.max(0, f.offset - PAGE) }))}
-            >
-              Newer
-            </Button>
-            <span className={styles.sub}>
-              {page.total === 0 ? 0 : filter.offset + 1}–
-              {Math.min(filter.offset + PAGE, page.total)} of {page.total}
-            </span>
-            <Button
-              disabled={filter.offset + PAGE >= page.total}
-              onClick={() => setFilter((f) => ({ ...f, offset: f.offset + PAGE }))}
-            >
-              Older
-            </Button>
-          </div>
+          <Pager
+            page={Math.floor(filter.offset / PAGE) + 1}
+            size={PAGE}
+            total={page.total}
+            noun="entries"
+            onPage={(n) => setFilter((f) => ({ ...f, offset: (n - 1) * PAGE }))}
+          />
         </>
       ) : null}
     </div>

@@ -118,6 +118,32 @@ describe("Billing", () => {
     });
   });
 
+  it("Save & Print saves the bill, then goes to its page; the number is given on save", async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    const { calls } = mockApi({
+      ...session(COUNTER),
+      ...routes(),
+      "POST /invoices/preview": () => ({ body: PREVIEW_OK }),
+      "POST /invoices": () => ({ status: 201, body: { ...SAVED, lines: [] } }),
+      "GET /invoices/7": () => ({ status: 404, body: { code: "NOT_FOUND", message: "x" } }),
+    });
+    renderAt("/sales/new");
+
+    await screen.findByRole("option", { name: "TMT bar 12 mm Fe500D" });
+    expect(screen.getByLabelText("Bill No.")).toHaveValue("Given on save");
+    await user.selectOptions(screen.getByLabelText("Item 1"), "10");
+    await user.type(screen.getByLabelText("Quantity"), "1");
+    await screen.findByText("₹66,080.00", {}, { timeout: 3000 });
+
+    await user.click(screen.getByRole("button", { name: /Save & Print/ }));
+    await vi.waitFor(() =>
+      expect(calls.some((c) => c.method === "POST" && c.path === "/invoices")).toBe(true),
+    );
+    await vi.waitFor(() => expect(window.location.pathname).toBe("/sales/7"), { timeout: 4000 });
+  });
+
   it("explains a problem under the line and does not let the bill be saved", async () => {
     const user = userEvent.setup();
     mockApi({

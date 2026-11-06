@@ -12,6 +12,7 @@ import type { PurchaseCreate, PurchasePreview } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { ApprovalPrompt } from "@/components/ApprovalPrompt";
 import { Button } from "@/components/Button";
+import { PageHeader } from "@/components/PageHeader";
 import { CheckField, SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { formatMoney, trimDecimal } from "@/lib/format";
@@ -254,12 +255,12 @@ export function PurchaseEntryPage() {
 
   return (
     <section aria-labelledby="entry-title" className={styles.page}>
-      <div className={styles.toolbar}>
-        <h1 id="entry-title" className={styles.title}>
-          New purchase
-        </h1>
-        <p className={styles.keys}>Enter in Rate adds a line · Ctrl+Enter saves · Tab moves</p>
-      </div>
+      <PageHeader
+        eyebrow="Purchases"
+        title="New purchase"
+        titleId="entry-title"
+        subtitle="Enter in Rate adds a line · Ctrl+Enter saves · Tab moves"
+      />
       <form
         onSubmit={(e) => void onSubmit(e)}
         onKeyDown={onKeyDown}

@@ -13,7 +13,6 @@ import {
   Receipt,
   ScrollText,
   Settings,
-  ShieldCheck,
   Tags,
   Users,
 } from "lucide-react";
@@ -21,6 +20,7 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 
 import styles from "@/components/AppShell.module.css";
+import { BrandLockup } from "@/components/BrandLockup";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { InstallButton } from "@/pwa/InstallButton";
 
@@ -80,12 +80,7 @@ export function AdminShell() {
     <div className={styles.shell}>
       <aside className={styles.sidebar} aria-label="Sections">
         <div className={styles.brand}>
-          <span className={styles.appIcon} aria-hidden="true">
-            <ShieldCheck size={22} strokeWidth={2} />
-          </span>
-          <span className={styles.brandName}>
-            Duolink<span className={styles.brandAccent}>Admin</span>
-          </span>
+          <BrandLockup sub="Admin" />
         </div>
         <nav className={styles.navArea}>
           <ul className={styles.nav}>

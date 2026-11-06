@@ -4,6 +4,7 @@ import { toFormError } from "@/api/errors";
 import { useItems, useParties } from "@/api/masters";
 import { useCreateCustomerRate, useCustomerRates, useEndCustomerRate } from "@/api/rates";
 import { Button } from "@/components/Button";
+import { StatusPill } from "@/components/StatusPill";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { trimDecimal } from "@/lib/format";
@@ -168,9 +169,10 @@ export function CustomerRatesPage() {
                   <td>{r.valid_from}</td>
                   <td>{r.valid_to ?? "No end"}</td>
                   <td className={styles.status}>
-                    <span className={r.is_active ? styles.statusActive : styles.statusInactive}>
-                      {r.is_active ? "In force" : "Stopped"}
-                    </span>
+                    <StatusPill
+                      tone={r.is_active ? "good" : "neutral"}
+                      label={r.is_active ? "In force" : "Stopped"}
+                    />
                   </td>
                   <td>
                     {r.is_active ? (

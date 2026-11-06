@@ -4,6 +4,7 @@ import { toFormError } from "@/api/errors";
 import { useDeleteOpening, useOpening, usePostOpening } from "@/api/ledger";
 import type { OpeningKind, OpeningRow } from "@/api/types";
 import { Button } from "@/components/Button";
+import { StatusPill } from "@/components/StatusPill";
 import { TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { formatMoney, plural, trimDecimal } from "@/lib/format";
@@ -157,13 +158,10 @@ export function OpeningPage() {
                   <td className="num">{r.amount ? formatMoney(r.amount) : "—"}</td>
                   <td>{r.as_of}</td>
                   <td className={styles.status}>
-                    <span
-                      className={
-                        r.status === "posted" ? styles.statusActive : styles.statusInactive
-                      }
-                    >
-                      {r.status === "posted" ? "Posted" : "Draft"}
-                    </span>
+                    <StatusPill
+                      tone={r.status === "posted" ? "good" : "warn"}
+                      label={r.status === "posted" ? "Posted" : "Draft"}
+                    />
                   </td>
                   <td>
                     {r.status === "draft" ? (

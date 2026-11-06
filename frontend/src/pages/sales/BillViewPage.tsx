@@ -1,6 +1,6 @@
-import { ChevronRight, Download, Printer, Share2 } from "lucide-react";
+import { Download, Printer, Share2 } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 import { downloadFile, openFile, shareFile } from "@/api/client";
 import { toFormError } from "@/api/errors";
@@ -9,6 +9,7 @@ import { useTenant } from "@/api/tenant";
 import type { InvoiceOwner } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { Attachments } from "@/components/Attachments";
+import { Breadcrumb } from "@/components/Breadcrumb";
 import { Button } from "@/components/Button";
 import styles from "@/components/Ledger.module.css";
 import { PageHeader } from "@/components/PageHeader";
@@ -48,11 +49,9 @@ export function BillViewPage() {
   }
 
   const crumbs = (
-    <nav aria-label="Breadcrumb" className={styles.crumbs}>
-      <Link to="/sales">Sales Bills</Link>
-      <ChevronRight size={14} aria-hidden="true" />
-      <span aria-current="page">{inv ? inv.number : "Bill"}</span>
-    </nav>
+    <Breadcrumb
+      items={[{ label: "Sales Bills", to: "/sales" }, { label: inv ? inv.number : "Bill" }]}
+    />
   );
 
   if (!inv) {

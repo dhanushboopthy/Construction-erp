@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ChevronRight, ReceiptText, UserRound } from "lucide-react";
+import { ListPlus, Printer, ReceiptText, StickyNote, UserRound } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
+import { openFile } from "@/api/client";
 import { toFormError } from "@/api/errors";
 import { useItems, useParties } from "@/api/masters";
 import { previewQuote, QUOTE_LABEL, useCreateQuote, useQuote } from "@/api/quotes";
@@ -18,16 +19,20 @@ import type {
 } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { ApprovalPrompt } from "@/components/ApprovalPrompt";
+import { Breadcrumb } from "@/components/Breadcrumb";
 import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { PageHeader } from "@/components/PageHeader";
-import { formatMoney, trimDecimal } from "@/lib/format";
+import { formatDay, formatMoney, trimDecimal } from "@/lib/format";
 import { newUuid } from "@/lib/uuid";
 import { ItemEditor } from "@/pages/items/ItemEditor";
 import { unitNames } from "@/pages/items/itemLabels";
 import { PartyEditor } from "@/pages/parties/PartyEditor";
 import { useUnsavedChanges } from "@/pwa/unsaved";
+
+import entry from "./BillEntryPage.module.css";
 
 /** What the side column shows: the bill's totals, or a quick form to add a missing customer or
  * item without leaving the bill. */
@@ -94,6 +99,48 @@ function DirectPurchasePick({
       ))}
     </SelectField>
   );
+}
+
+/** Adds money strings ("10080.00") exactly, as integers of the smallest decimal place. */
+function sumDecimal(values: string[]): string {
+  const scale = Math.max(2, ...values.map((v) => v.split(".")[1]?.length ?? 0));
+  let total = 0n;
+  for (const v of values) {
+    const negative = v.startsWith("-");
+    const [whole = "0", frac = ""] = v.replace("-", "").split(".");
+    const units = BigInt(whole + frac.padEnd(scale, "0"));
+    total += negative ? -units : units;
+  }
+  const negative = total < 0n;
+  const digits = (negative ? -total : total).toString().padStart(scale + 1, "0");
+  return `${negative ? "-" : ""}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
+/** The preview's lines grouped by GST rate, each with the sum of the server's own line tax. */
+function taxByRate(
+  lines: { gst_rate: string; tax: string; taxable: string }[],
+): { rate: string; tax: string; taxable: string }[] {
+  const groups = new Map<string, { gst_rate: string; tax: string; taxable: string }[]>();
+  for (const l of lines) {
+    const key = trimDecimal(l.gst_rate);
+    groups.set(key, [...(groups.get(key) ?? []), l]);
+  }
+  return [...groups.entries()]
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([rate, ls]) => ({
+      rate,
+      tax: sumDecimal(ls.map((l) => l.tax)),
+      taxable: sumDecimal(ls.map((l) => l.taxable)),
+    }));
+}
+
+/** "Immediate" for cash customers, else "N days" and the due date from the bill date. */
+function paymentTerms(creditDays: number | null | undefined, billDate: string): string {
+  if (!creditDays || creditDays <= 0) return "Immediate";
+  const due = new Date(`${billDate}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + creditDays);
+  const label = `${creditDays} ${creditDays === 1 ? "day" : "days"}`;
+  return Number.isNaN(due.getTime()) ? label : `${label} (due ${formatDay(due.toISOString())})`;
 }
 
 function todayISO(): string {
@@ -300,7 +347,7 @@ export function BillEntryPage() {
     setFocusLine(lines.length);
   }
 
-  async function onSubmit(event?: FormEvent) {
+  async function onSubmit(event?: FormEvent, print = false) {
     event?.preventDefault();
     const found: Record<string, string> = {};
     if (!partyId) found.party = "Pick the customer.";
@@ -321,7 +368,11 @@ export function BillEntryPage() {
       }
       const saved = await create.mutateAsync({ body, key });
       setKey(newUuid());
-      void navigate(`/sales?open=${saved.id}`);
+      if (print) {
+        // The bill is saved either way; if the PDF cannot open, the bill view has a Print button.
+        await openFile(`/invoices/${saved.id}/pdf?copy=original`).catch(() => undefined);
+      }
+      void navigate(print ? `/sales/${saved.id}` : `/sales?open=${saved.id}`);
     } catch (err) {
       const e = toFormError(err);
       const approval = (err as { requiresOwnerApproval?: boolean }).requiresOwnerApproval === true;
@@ -346,13 +397,12 @@ export function BillEntryPage() {
 
   return (
     <section aria-labelledby="bill-title" className={styles.page}>
-      <nav aria-label="Breadcrumb" className={styles.crumbs}>
-        <Link to="/sales">Sales Bills</Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">
-          {doc === "invoice" ? "New Bill" : `New ${QUOTE_LABEL[doc]}`}
-        </span>
-      </nav>
+      <Breadcrumb
+        items={[
+          { label: "Sales Bills", to: "/sales" },
+          { label: doc === "invoice" ? "New Bill" : `New ${QUOTE_LABEL[doc]}` },
+        ]}
+      />
       <PageHeader
         title={doc === "invoice" ? "New Sales Bill" : `New ${QUOTE_LABEL[doc].toLowerCase()}`}
         titleId="bill-title"
@@ -422,6 +472,12 @@ export function BillEntryPage() {
                   </option>
                 ))}
               </SelectField>
+              {party ? (
+                <p className={entry.facts} data-testid="customer-facts">
+                  <span>GSTIN: {party.gstin ?? "Not registered"}</span>
+                  <span>Phone: {party.phone || "—"}</span>
+                </p>
+              ) : null}
               <Button variant="ghost" onClick={() => setSide({ kind: "customer" })}>
                 New customer
               </Button>
@@ -454,6 +510,21 @@ export function BillEntryPage() {
                 ))}
               </SelectField>
             )}
+            {doc === "invoice" && party ? (
+              <TextField
+                label="Payment Terms"
+                value={paymentTerms(party.credit_days, date)}
+                readOnly
+              />
+            ) : null}
+            {doc === "invoice" ? (
+              <TextField
+                label="Bill No."
+                value="Given on save"
+                readOnly
+                hint="Numbers run in order, per shop and year."
+              />
+            ) : null}
             {isQuote ? (
               <TextField
                 label="Valid until (optional)"
@@ -481,238 +552,257 @@ export function BillEntryPage() {
             ) : null}
           </div>
 
-          {lines.map((l, i) => {
-            const item = itemOf(l.itemId);
-            const row = preview?.lines[i];
-            return (
-              <fieldset key={i} className={styles.lineBlock} style={{ margin: 0 }}>
-                <legend className="visually-hidden">{`Line ${i + 1}`}</legend>
-                <div className={styles.lineGrid}>
-                  <SelectField
-                    label={`Item ${i + 1}`}
-                    data-line-item={i}
-                    value={l.itemId}
-                    error={errors[`${i}.item`]}
-                    onChange={(e) => setLine(i, { itemId: e.target.value, unit: "" })}
-                  >
-                    <option value="">Choose an item</option>
-                    {itemList.map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {it.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <SelectField
-                    label="Unit"
-                    value={l.unit || item?.base_unit || ""}
-                    onChange={(e) => setLine(i, { unit: e.target.value })}
-                  >
-                    {item ? (
-                      unitNames(item).map((u) => <option key={u}>{u}</option>)
+          <Card title="Add Items" icon={ListPlus}>
+            {lines.map((l, i) => {
+              const item = itemOf(l.itemId);
+              const row = preview?.lines[i];
+              return (
+                <fieldset
+                  key={i}
+                  className={`${styles.lineBlock} ${entry.inCard}`}
+                  style={{ margin: 0 }}
+                >
+                  <legend className="visually-hidden">{`Line ${i + 1}`}</legend>
+                  <div className={styles.lineGrid}>
+                    <SelectField
+                      label={`Item ${i + 1}`}
+                      data-line-item={i}
+                      value={l.itemId}
+                      error={errors[`${i}.item`]}
+                      onChange={(e) => setLine(i, { itemId: e.target.value, unit: "" })}
+                    >
+                      <option value="">Choose an item</option>
+                      {itemList.map((it) => (
+                        <option key={it.id} value={it.id}>
+                          {it.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <SelectField
+                      label="Unit"
+                      value={l.unit || item?.base_unit || ""}
+                      onChange={(e) => setLine(i, { unit: e.target.value })}
+                    >
+                      {item ? (
+                        unitNames(item).map((u) => <option key={u}>{u}</option>)
+                      ) : (
+                        <option value="">—</option>
+                      )}
+                    </SelectField>
+                    <TextField
+                      label="Quantity"
+                      inputMode="decimal"
+                      className={styles.amount}
+                      data-line-qty=""
+                      value={l.quantity}
+                      error={errors[`${i}.qty`]}
+                      onChange={(e) => setLine(i, { quantity: e.target.value })}
+                    />
+                    {isQuote ? (
+                      <span />
                     ) : (
-                      <option value="">—</option>
+                      <SelectField
+                        label="Taken from"
+                        value={l.source}
+                        onChange={(e) => setLine(i, { source: e.target.value as FulfilmentSource })}
+                      >
+                        <option value="shop">Shop</option>
+                        <option value="godown">Other place</option>
+                        <option value="direct">Supplier direct</option>
+                      </SelectField>
                     )}
+                    {isQuote ? (
+                      <span />
+                    ) : l.source === "godown" ? (
+                      <SelectField
+                        label="Which place"
+                        value={l.sourceLocationId}
+                        onChange={(e) => setLine(i, { sourceLocationId: e.target.value })}
+                      >
+                        <option value="">Choose</option>
+                        {places
+                          .filter((p) => String(p.id) !== locationId)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.code} {p.name}
+                            </option>
+                          ))}
+                      </SelectField>
+                    ) : l.source === "direct" ? (
+                      <DirectPurchasePick
+                        itemId={l.itemId ? Number(l.itemId) : null}
+                        value={l.purchaseLineId}
+                        onChange={(v) => setLine(i, { purchaseLineId: v })}
+                      />
+                    ) : (
+                      <span />
+                    )}
+                    <Button
+                      variant="ghost"
+                      aria-label={`Remove line ${i + 1}`}
+                      disabled={lines.length === 1}
+                      onClick={() => setLines((rows) => rows.filter((_, j) => j !== i))}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                  <div className={styles.inline}>
+                    <TextField
+                      label="Discount (₹)"
+                      inputMode="decimal"
+                      className={styles.amount}
+                      value={l.discount}
+                      onChange={(e) => setLine(i, { discount: e.target.value })}
+                    />
+                    <TextField
+                      label="Reason for discount"
+                      value={l.reason}
+                      onChange={(e) => setLine(i, { reason: e.target.value })}
+                    />
+                    <TextField
+                      label="Different price (₹ per unit)"
+                      inputMode="decimal"
+                      className={styles.amount}
+                      value={l.price}
+                      onChange={(e) => setLine(i, { price: e.target.value })}
+                    />
+                    {l.price ? (
+                      <TextField
+                        label="Reason for different price"
+                        value={l.priceReason}
+                        onChange={(e) => setLine(i, { priceReason: e.target.value })}
+                      />
+                    ) : null}
+                    {isQuote ? null : (
+                      <TextField
+                        label="Slip weight (optional)"
+                        inputMode="decimal"
+                        className={styles.amount}
+                        value={l.slipWeight}
+                        onChange={(e) => setLine(i, { slipWeight: e.target.value })}
+                      />
+                    )}
+                    {row ? (
+                      <p className={entry.gstTag} data-testid={`line-gst-${i}`}>
+                        GST % <strong>{trimDecimal(row.gst_rate)}%</strong>
+                      </p>
+                    ) : null}
+                    {row?.weight_flagged && !isQuote ? (
+                      <TextField
+                        label="Why the weight differs"
+                        value={l.weightNote}
+                        onChange={(e) => setLine(i, { weightNote: e.target.value })}
+                      />
+                    ) : null}
+                  </div>
+                  {row ? (
+                    <p className={styles.sub} aria-live="polite">
+                      {row.rate
+                        ? `₹${trimDecimal(row.rate)} per ${row.base_unit}${row.rate_source === "customer" ? " (this customer's rate)" : row.rate_source === "override" ? " (price set by hand)" : ""} · ${trimDecimal(row.base_qty)} ${row.base_unit} · taxable ₹${formatMoney(row.taxable)} · line ₹${formatMoney(row.line_total)}`
+                        : "No rate yet"}
+                      {row.stock_after !== null
+                        ? ` · ${trimDecimal(row.stock_after)} ${row.base_unit} left`
+                        : ""}
+                    </p>
+                  ) : null}
+                  {row?.problems.map((p) => (
+                    <p key={p} role="alert" className={styles.problem}>
+                      {p}
+                    </p>
+                  ))}
+                </fieldset>
+              );
+            })}
+            <div className={styles.actions}>
+              <Button onClick={addLine}>Add line</Button>
+              {owner ? (
+                <Button variant="ghost" onClick={() => setSide({ kind: "item" })}>
+                  New item
+                </Button>
+              ) : null}
+            </div>
+          </Card>
+          <Card title="Additional Details" icon={StickyNote}>
+            <fieldset
+              className={`${styles.lineBlock} ${entry.inCard}`}
+              style={{ margin: 0 }}
+              hidden={isQuote}
+            >
+              <legend className="visually-hidden">Money taken now</legend>
+              <strong>Money taken now</strong>
+              {pays.map((p, i) => (
+                <div key={i} className={styles.chargeRow}>
+                  <SelectField
+                    label={`Paid by ${i + 1}`}
+                    value={p.mode}
+                    onChange={(e) =>
+                      setPays((r) =>
+                        r.map((x, j) =>
+                          j === i ? { ...x, mode: e.target.value as PaymentMode } : x,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="bank">Bank transfer</option>
                   </SelectField>
                   <TextField
-                    label="Quantity"
+                    label={`Amount ${i + 1} (₹)`}
                     inputMode="decimal"
                     className={styles.amount}
-                    data-line-qty=""
-                    value={l.quantity}
-                    error={errors[`${i}.qty`]}
-                    onChange={(e) => setLine(i, { quantity: e.target.value })}
+                    value={p.amount}
+                    onChange={(e) =>
+                      setPays((r) =>
+                        r.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)),
+                      )
+                    }
                   />
-                  {isQuote ? (
-                    <span />
-                  ) : (
-                    <SelectField
-                      label="Taken from"
-                      value={l.source}
-                      onChange={(e) => setLine(i, { source: e.target.value as FulfilmentSource })}
-                    >
-                      <option value="shop">Shop</option>
-                      <option value="godown">Other place</option>
-                      <option value="direct">Supplier direct</option>
-                    </SelectField>
-                  )}
-                  {isQuote ? (
-                    <span />
-                  ) : l.source === "godown" ? (
-                    <SelectField
-                      label="Which place"
-                      value={l.sourceLocationId}
-                      onChange={(e) => setLine(i, { sourceLocationId: e.target.value })}
-                    >
-                      <option value="">Choose</option>
-                      {places
-                        .filter((p) => String(p.id) !== locationId)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.code} {p.name}
-                          </option>
-                        ))}
-                    </SelectField>
-                  ) : l.source === "direct" ? (
-                    <DirectPurchasePick
-                      itemId={l.itemId ? Number(l.itemId) : null}
-                      value={l.purchaseLineId}
-                      onChange={(v) => setLine(i, { purchaseLineId: v })}
-                    />
-                  ) : (
-                    <span />
-                  )}
+                  <TextField
+                    label="Reference"
+                    value={p.reference}
+                    onChange={(e) =>
+                      setPays((r) =>
+                        r.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)),
+                      )
+                    }
+                  />
                   <Button
                     variant="ghost"
-                    aria-label={`Remove line ${i + 1}`}
-                    disabled={lines.length === 1}
-                    onClick={() => setLines((rows) => rows.filter((_, j) => j !== i))}
+                    aria-label={`Remove payment ${i + 1}`}
+                    onClick={() => setPays((r) => r.filter((_, j) => j !== i))}
                   >
                     Remove
                   </Button>
                 </div>
-                <div className={styles.inline}>
-                  <TextField
-                    label="Discount (₹)"
-                    inputMode="decimal"
-                    className={styles.amount}
-                    value={l.discount}
-                    onChange={(e) => setLine(i, { discount: e.target.value })}
-                  />
-                  <TextField
-                    label="Reason for discount"
-                    value={l.reason}
-                    onChange={(e) => setLine(i, { reason: e.target.value })}
-                  />
-                  <TextField
-                    label="Different price (₹ per unit)"
-                    inputMode="decimal"
-                    className={styles.amount}
-                    value={l.price}
-                    onChange={(e) => setLine(i, { price: e.target.value })}
-                  />
-                  {l.price ? (
-                    <TextField
-                      label="Reason for different price"
-                      value={l.priceReason}
-                      onChange={(e) => setLine(i, { priceReason: e.target.value })}
-                    />
-                  ) : null}
-                  {isQuote ? null : (
-                    <TextField
-                      label="Slip weight (optional)"
-                      inputMode="decimal"
-                      className={styles.amount}
-                      value={l.slipWeight}
-                      onChange={(e) => setLine(i, { slipWeight: e.target.value })}
-                    />
-                  )}
-                  {row?.weight_flagged && !isQuote ? (
-                    <TextField
-                      label="Why the weight differs"
-                      value={l.weightNote}
-                      onChange={(e) => setLine(i, { weightNote: e.target.value })}
-                    />
-                  ) : null}
-                </div>
-                {row ? (
-                  <p className={styles.sub} aria-live="polite">
-                    {row.rate
-                      ? `₹${trimDecimal(row.rate)} per ${row.base_unit}${row.rate_source === "customer" ? " (this customer's rate)" : row.rate_source === "override" ? " (price set by hand)" : ""} · ${trimDecimal(row.base_qty)} ${row.base_unit} · taxable ₹${formatMoney(row.taxable)} · GST ${trimDecimal(row.gst_rate)}% · line ₹${formatMoney(row.line_total)}`
-                      : "No rate yet"}
-                    {row.stock_after !== null
-                      ? ` · ${trimDecimal(row.stock_after)} ${row.base_unit} left`
-                      : ""}
-                  </p>
-                ) : null}
-                {row?.problems.map((p) => (
-                  <p key={p} role="alert" className={styles.problem}>
-                    {p}
-                  </p>
-                ))}
-              </fieldset>
-            );
-          })}
-          <div className={styles.actions}>
-            <Button onClick={addLine}>Add line</Button>
-            {owner ? (
-              <Button variant="ghost" onClick={() => setSide({ kind: "item" })}>
-                New item
-              </Button>
-            ) : null}
-          </div>
-          <fieldset className={styles.lineBlock} style={{ margin: 0 }} hidden={isQuote}>
-            <legend className="visually-hidden">Money taken now</legend>
-            <strong>Money taken now</strong>
-            {pays.map((p, i) => (
-              <div key={i} className={styles.chargeRow}>
-                <SelectField
-                  label={`Paid by ${i + 1}`}
-                  value={p.mode}
-                  onChange={(e) =>
-                    setPays((r) =>
-                      r.map((x, j) =>
-                        j === i ? { ...x, mode: e.target.value as PaymentMode } : x,
-                      ),
-                    )
-                  }
-                >
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="bank">Bank transfer</option>
-                </SelectField>
-                <TextField
-                  label={`Amount ${i + 1} (₹)`}
-                  inputMode="decimal"
-                  className={styles.amount}
-                  value={p.amount}
-                  onChange={(e) =>
-                    setPays((r) =>
-                      r.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)),
-                    )
-                  }
-                />
-                <TextField
-                  label="Reference"
-                  value={p.reference}
-                  onChange={(e) =>
-                    setPays((r) =>
-                      r.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)),
-                    )
-                  }
-                />
-                <Button
-                  variant="ghost"
-                  aria-label={`Remove payment ${i + 1}`}
-                  onClick={() => setPays((r) => r.filter((_, j) => j !== i))}
-                >
-                  Remove
-                </Button>
-              </div>
-            ))}
-            <div className={styles.actions}>
-              <Button
-                onClick={() => setPays((r) => [...r, { mode: "cash", amount: "", reference: "" }])}
-              >
-                Add payment
-              </Button>
-              {preview && pays.length > 0 && !pays[0]?.amount ? (
+              ))}
+              <div className={styles.actions}>
                 <Button
                   onClick={() =>
-                    setPays((r) =>
-                      r.map((x, j) => (j === 0 ? { ...x, amount: preview.grand_total } : x)),
-                    )
+                    setPays((r) => [...r, { mode: "cash", amount: "", reference: "" }])
                   }
                 >
-                  Paid in full
+                  Add payment
                 </Button>
-              ) : null}
-            </div>
-            <p className={styles.sub}>
-              Anything not paid now stays on the customer's account, if they are approved for
-              credit.
-            </p>
-          </fieldset>
-          <TextField label="Remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
+                {preview && pays.length > 0 && !pays[0]?.amount ? (
+                  <Button
+                    onClick={() =>
+                      setPays((r) =>
+                        r.map((x, j) => (j === 0 ? { ...x, amount: preview.grand_total } : x)),
+                      )
+                    }
+                  >
+                    Paid in full
+                  </Button>
+                ) : null}
+              </div>
+              <p className={styles.sub}>
+                Anything not paid now stays on the customer's account, if they are approved for
+                credit.
+              </p>
+            </fieldset>
+            <TextField label="Remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
+          </Card>
           {serverError ? (
             <p role="alert" className={styles.formError}>
               {serverError.message}
@@ -728,9 +818,10 @@ export function BillEntryPage() {
             />
           ) : null}
           <div className={styles.actions}>
+            <Button onClick={() => void navigate("/sales")}>Cancel</Button>
             <Button
               type="submit"
-              variant="primary"
+              variant={doc === "invoice" ? "secondary" : "primary"}
               disabled={create.isPending || createQuote.isPending || preview?.can_save === false}
             >
               {create.isPending || createQuote.isPending
@@ -739,7 +830,15 @@ export function BillEntryPage() {
                   ? "Save bill"
                   : `Save ${QUOTE_LABEL[doc].toLowerCase()}`}
             </Button>
-            <Button onClick={() => void navigate("/sales")}>Cancel</Button>
+            {doc === "invoice" ? (
+              <Button
+                variant="primary"
+                disabled={create.isPending || preview?.can_save === false}
+                onClick={() => void onSubmit(undefined, true)}
+              >
+                <Printer size={18} aria-hidden="true" /> Save &amp; Print
+              </Button>
+            ) : null}
           </div>
         </form>
 
@@ -796,6 +895,12 @@ export function BillEntryPage() {
                 <span>Taxable value</span>
                 <span>{formatMoney(preview.taxable_value)}</span>
               </span>
+              {taxByRate(preview.lines).map((g) => (
+                <span key={g.rate} className={styles.kv} data-testid={`tax-rate-${g.rate}`}>
+                  <span>GST {g.rate}%</span>
+                  <span>{formatMoney(g.tax)}</span>
+                </span>
+              ))}
               {intra ? (
                 <>
                   <span className={styles.kv}>

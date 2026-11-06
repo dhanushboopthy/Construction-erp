@@ -1,0 +1,28 @@
+/* Entry-screen extras for the New Sales Bill (B8). */
+
+/* A line sits inside the "Add Items" card: flat, on the fill colour, not a card in a card. */
+.inCard {
+  background: var(--color-fill);
+  box-shadow: none;
+}
+
+.inCard:focus-within {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+/* Read-only facts under a field: the customer's GSTIN and phone. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--color-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.gstTag {
+  color: var(--color-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}

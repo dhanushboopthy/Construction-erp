@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { scrollRegion } from "@/components/scrollRegion";
+import { StatusPill } from "@/components/StatusPill";
 
 /** Hired vehicles. Each one gets a supplier account, so freight is paid like any supplier bill. */
 export function VehiclesPage() {
@@ -93,7 +94,13 @@ export function VehiclesPage() {
                   <td>{v.number}</td>
                   <td>{v.owner_name}</td>
                   <td>{v.phone ?? "—"}</td>
-                  <td>{v.is_active ? "In use" : "Switched off"}</td>
+                  <td>
+                    {v.is_active ? (
+                      <StatusPill tone="good" label="In use" />
+                    ) : (
+                      <StatusPill tone="neutral" label="Switched off" />
+                    )}
+                  </td>
                   {owner ? (
                     <td>
                       <Button

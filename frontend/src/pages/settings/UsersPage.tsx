@@ -12,6 +12,7 @@ import {
 import type { Location, Role, User } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/Button";
+import { StatusPill } from "@/components/StatusPill";
 import { CheckField, TextField } from "@/components/Field";
 import { moveRowFocus } from "@/hooks/useKeys";
 import { useShortcut } from "@/shortcuts/ShortcutsContext";
@@ -149,9 +150,10 @@ export function UsersPage() {
                       : "All"}
                   </td>
                   <td className={styles.status}>
-                    <span className={u.is_active ? styles.statusActive : styles.statusInactive}>
-                      {u.is_active ? "Active" : "Inactive"}
-                    </span>
+                    <StatusPill
+                      tone={u.is_active ? "good" : "neutral"}
+                      label={u.is_active ? "Active" : "Inactive"}
+                    />
                   </td>
                   <td className="num">{formatDateTime(u.last_login_at)}</td>
                 </tr>

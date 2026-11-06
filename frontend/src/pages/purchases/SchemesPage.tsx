@@ -7,6 +7,7 @@ import { useItems, useParties } from "@/api/masters";
 import type { ItemCategory } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/Button";
+import { PageHeader } from "@/components/PageHeader";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { formatMoney, trimDecimal } from "@/lib/format";
@@ -94,12 +95,12 @@ export function SchemesPage() {
 
   return (
     <section aria-labelledby="schemes-title" className={styles.page}>
-      <div className={styles.toolbar}>
-        <h1 id="schemes-title" className={styles.title}>
-          Supplier schemes
-        </h1>
-        <Link to="/purchases">Back to purchases</Link>
-      </div>
+      <PageHeader
+        eyebrow="Purchases"
+        title="Supplier schemes"
+        titleId="schemes-title"
+        actions={<Link to="/purchases">Back to purchases</Link>}
+      />
       {owner ? (
         <form className={styles.stack} onSubmit={(e) => void onSubmit(e)} aria-label="Add scheme">
           <div className={styles.inline}>

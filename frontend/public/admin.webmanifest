@@ -1,8 +1,8 @@
 {
   "id": "/admin",
-  "name": "Duolink Admin",
-  "short_name": "Duolink",
-  "description": "Duolink admin console",
+  "name": "Buildora Admin",
+  "short_name": "Buildora",
+  "description": "Buildora admin console by Duolink",
   "start_url": "/admin",
   "scope": "/",
   "display": "standalone",

@@ -4,6 +4,7 @@ import { toFormError } from "@/api/errors";
 import { useCostComponents, useCreateComponent, useUpdateComponent } from "@/api/purchasing";
 import type { ChargeBasis } from "@/api/types";
 import { Button } from "@/components/Button";
+import { StatusPill } from "@/components/StatusPill";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { trimDecimal } from "@/lib/format";
@@ -118,9 +119,10 @@ export function ChargeTypesPage() {
                   <td>{basisLabel(c.basis)}</td>
                   <td className="num">{trimDecimal(c.default_amount)}</td>
                   <td className={styles.status}>
-                    <span className={c.is_active ? styles.statusActive : styles.statusInactive}>
-                      {c.is_active ? "In use" : "Hidden"}
-                    </span>
+                    <StatusPill
+                      tone={c.is_active ? "good" : "neutral"}
+                      label={c.is_active ? "In use" : "Hidden"}
+                    />
                   </td>
                   <td>
                     <Button

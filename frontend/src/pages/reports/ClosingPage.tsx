@@ -10,6 +10,7 @@ import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { formatMoney, trimDecimal } from "@/lib/format";
 import { scrollRegion } from "@/components/scrollRegion";
+import { StatusPill } from "@/components/StatusPill";
 
 function todayISO(): string {
   const d = new Date();
@@ -286,7 +287,13 @@ export function ClosingPage() {
                 <tr key={c.id}>
                   <td>{c.closing_date}</td>
                   <td>{c.location_code}</td>
-                  <td>{c.status === "closed" ? "Closed" : "Reopened"}</td>
+                  <td>
+                    {c.status === "closed" ? (
+                      <StatusPill tone="good" label="Closed" />
+                    ) : (
+                      <StatusPill tone="warn" label="Reopened" />
+                    )}
+                  </td>
                   <td className="num">{formatMoney(c.sales_total)}</td>
                   <td className="num">{formatMoney(c.difference)}</td>
                   <td>

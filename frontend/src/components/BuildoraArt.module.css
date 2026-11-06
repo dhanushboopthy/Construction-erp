@@ -36,6 +36,22 @@
   fill-opacity: 0.35;
 }
 
+/* Dark (D15): slate line-art, the crane in light orange, softer overall. */
+:global(:root[data-theme="dark"]) .headerArt .scene,
+:global(:root[data-theme="dark"]) .signInArt .scene {
+  --art-line: var(--color-secondary);
+  --art-crane: var(--color-accent-strong);
+}
+
+:global(:root[data-theme="dark"]) .headerArt {
+  opacity: 0.6;
+}
+
+:global(:root[data-theme="dark"]) .waves,
+:global(:root[data-theme="dark"]) .wave {
+  opacity: 0.55;
+}
+
 .headerArt {
   position: absolute;
   top: 0;

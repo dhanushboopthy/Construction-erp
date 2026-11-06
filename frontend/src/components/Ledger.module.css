@@ -95,7 +95,7 @@
 .tableWrap {
   overflow-x: auto;
   background: var(--color-surface);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -219,7 +219,7 @@
 .totalBand,
 .saveBar {
   background: var(--color-surface);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -238,9 +238,31 @@
 }
 
 .panelHead h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 800;
+}
+
+/* The orange outline icon before a card title (a document outline, drawn as a mask so it takes
+   the token colour). */
+.panelHead h2::before,
+.groupHead h2::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background-color: var(--color-brand-orange);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.groupHead h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .panel form,
@@ -622,18 +644,6 @@ fieldset.choices legend {
   background: var(--color-surface);
   border-radius: var(--radius-card);
   color: var(--color-label);
-}
-
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-secondary);
-  font-size: var(--text-sm);
-}
-
-.crumbs a {
-  font-weight: 600;
 }
 
 .cardTitle {

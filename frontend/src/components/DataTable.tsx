@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronRight, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { moveRowFocus } from "@/hooks/useKeys";
 import { formatDayPadded } from "@/lib/format";
@@ -15,6 +15,20 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   /** Money and quantities: right aligned, tabular figures. */
   numeric?: boolean;
+}
+
+/** Left/Right move between one row's icon buttons (D12); Up/Down stay with the row handler. */
+function moveActionFocus(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button"));
+  const index = buttons.indexOf(document.activeElement as HTMLElement);
+  if (index < 0) return;
+  const next = index + (event.key === "ArrowRight" ? 1 : -1);
+  const target = buttons[next];
+  if (target) {
+    event.preventDefault();
+    target.focus();
+  }
 }
 
 /** A square outlined icon button for `rowActions`. `label` must say which row: "Print BR-1". */
@@ -197,7 +211,9 @@ export function DataTable<T>({
                 ))}
                 {rowActions ? (
                   <td className={styles.actions} onClick={(e) => e.stopPropagation()}>
-                    <span className={styles.actionButtons}>{rowActions(row)}</span>
+                    <span className={styles.actionButtons} onKeyDown={moveActionFocus}>
+                      {rowActions(row)}
+                    </span>
                   </td>
                 ) : onOpen ? (
                   <td className={styles.chevron}>

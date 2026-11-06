@@ -9,6 +9,7 @@ import { TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { formatMoney } from "@/lib/format";
 import { scrollRegion } from "@/components/scrollRegion";
+import { StatusPill } from "@/components/StatusPill";
 
 function monthBounds(asOf: string): { from: string; to: string } {
   const [y, m] = asOf.split("-").map(Number);
@@ -158,7 +159,13 @@ export function TallyPage() {
                     <th scope="row">{c.label}</th>
                     <td className="num">₹{formatMoney(c.vouchers)}</td>
                     <td className="num">₹{formatMoney(c.report)}</td>
-                    <td>{c.ok ? "Agrees" : "Differs"}</td>
+                    <td>
+                      {c.ok ? (
+                        <StatusPill tone="good" label="Agrees" />
+                      ) : (
+                        <StatusPill tone="critical" label="Differs" />
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

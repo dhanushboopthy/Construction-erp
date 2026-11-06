@@ -33,6 +33,7 @@ export function Button({
       className={[styles.button, styles[variant], className].filter(Boolean).join(" ")}
       disabled={disabled || blocked}
       title={blocked ? reason : title}
+      data-brand-orange={variant === "primary" ? "" : undefined}
       {...rest}
     />
   );

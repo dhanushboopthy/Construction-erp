@@ -1,20 +1,8 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 
-import styles from "./Pager.module.css";
+import { pageWindow } from "@/lib/pageWindow";
 
-/** The page numbers to show: the first, the last, and the neighbours of the current one. */
-export function pageWindow(page: number, pages: number): (number | "gap")[] {
-  if (pages <= 5) return Array.from({ length: pages }, (_, i) => i + 1);
-  const shown = new Set([1, pages, page - 1, page, page + 1]);
-  const out: (number | "gap")[] = [];
-  let last = 0;
-  for (const n of [...shown].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b)) {
-    if (last && n - last > 1) out.push("gap");
-    out.push(n);
-    last = n;
-  }
-  return out;
-}
+import styles from "./Pager.module.css";
 
 /**
  * "Showing 1 to 25 of 125 bills" and the page buttons under a list. Pages count from 1; the
@@ -73,6 +61,7 @@ export function Pager({
                   type="button"
                   aria-label={`Page ${n}`}
                   aria-current={n === current ? "page" : undefined}
+                  data-brand-orange={n === current ? "" : undefined}
                   className={n === current ? styles.current : undefined}
                   onClick={go(n)}
                 >

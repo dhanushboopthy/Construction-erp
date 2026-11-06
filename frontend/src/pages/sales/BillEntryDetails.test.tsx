@@ -7,7 +7,7 @@ import { COUNTER, mockApi, page, PARTY, S1, session, TMT_ITEM } from "@/test/moc
 
 afterEach(() => vi.unstubAllGlobals());
 
-const line = (gst: string, taxable: string, tax: string) => ({
+const line = (gst: string, taxable: string, tax: string, cgst: string, sgst: string) => ({
   item_id: 10,
   description: "TMT bar 12 mm Fe500D",
   unit: "ton",
@@ -20,6 +20,9 @@ const line = (gst: string, taxable: string, tax: string) => ({
   taxable,
   gst_rate: gst,
   tax,
+  cgst,
+  sgst,
+  igst: "0.00",
   line_total: "0.00",
   fulfilment_source: "shop",
   stock_available: "5000.000",
@@ -45,9 +48,9 @@ const PREVIEW = {
   approvals_needed: [],
   can_save: true,
   lines: [
-    line("18.00", "10000.10", "1800.02"),
-    line("18.00", "10000.10", "1800.02"),
-    line("12.00", "10000.10", "1200.01"),
+    line("18.00", "10000.10", "1800.02", "900.01", "900.01"),
+    line("18.00", "10000.10", "1800.02", "900.01", "900.01"),
+    line("12.00", "10000.10", "1200.01", "600.01", "600.00"),
   ],
 };
 
@@ -101,6 +104,11 @@ describe("New sales bill details", () => {
     expect(eighteen).toHaveTextContent("GST 18%");
     expect(eighteen).toHaveTextContent("3,600.04");
     expect(screen.getByTestId("tax-rate-12")).toHaveTextContent("1,200.01");
+    // The CGST / SGST split per rate is the sum of the server's line figures.
+    expect(screen.getByTestId("tax-rate-18-cgst")).toHaveTextContent("CGST 9%");
+    expect(screen.getByTestId("tax-rate-18-cgst")).toHaveTextContent("1,800.02");
+    expect(screen.getByTestId("tax-rate-12-sgst")).toHaveTextContent("SGST 6%");
+    expect(screen.getByTestId("tax-rate-12-sgst")).toHaveTextContent("600.00");
     // The server's own totals are still shown, untouched.
     expect(screen.getByText("₹35,400.36")).toBeVisible();
     expect(screen.getAllByText("2,700.03")).toHaveLength(2);

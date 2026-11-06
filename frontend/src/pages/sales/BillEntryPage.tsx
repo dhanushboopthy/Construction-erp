@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ListPlus, Printer, ReceiptText, StickyNote, UserRound } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ListPlus, ReceiptText, StickyNote, UserRound } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { openFile } from "@/api/client";
@@ -25,6 +25,7 @@ import { Card } from "@/components/Card";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 import { PageHeader } from "@/components/PageHeader";
+import { SplitButton } from "@/components/SplitButton";
 import { formatDay, formatMoney, trimDecimal } from "@/lib/format";
 import { newUuid } from "@/lib/uuid";
 import { ItemEditor } from "@/pages/items/ItemEditor";
@@ -117,10 +118,24 @@ function sumDecimal(values: string[]): string {
 }
 
 /** The preview's lines grouped by GST rate, each with the sum of the server's own line tax. */
-function taxByRate(
-  lines: { gst_rate: string; tax: string; taxable: string }[],
-): { rate: string; tax: string; taxable: string }[] {
-  const groups = new Map<string, { gst_rate: string; tax: string; taxable: string }[]>();
+interface TaxLine {
+  gst_rate: string;
+  tax: string;
+  taxable: string;
+  cgst: string;
+  sgst: string;
+  igst: string;
+}
+
+function taxByRate(lines: TaxLine[]): {
+  rate: string;
+  tax: string;
+  taxable: string;
+  cgst: string;
+  sgst: string;
+  igst: string;
+}[] {
+  const groups = new Map<string, TaxLine[]>();
   for (const l of lines) {
     const key = trimDecimal(l.gst_rate);
     groups.set(key, [...(groups.get(key) ?? []), l]);
@@ -131,6 +146,9 @@ function taxByRate(
       rate,
       tax: sumDecimal(ls.map((l) => l.tax)),
       taxable: sumDecimal(ls.map((l) => l.taxable)),
+      cgst: sumDecimal(ls.map((l) => l.cgst)),
+      sgst: sumDecimal(ls.map((l) => l.sgst)),
+      igst: sumDecimal(ls.map((l) => l.igst)),
     }));
 }
 
@@ -819,26 +837,23 @@ export function BillEntryPage() {
           ) : null}
           <div className={styles.actions}>
             <Button onClick={() => void navigate("/sales")}>Cancel</Button>
-            <Button
-              type="submit"
-              variant={doc === "invoice" ? "secondary" : "primary"}
-              disabled={create.isPending || createQuote.isPending || preview?.can_save === false}
-            >
-              {create.isPending || createQuote.isPending
-                ? "Saving…"
-                : doc === "invoice"
-                  ? "Save bill"
-                  : `Save ${QUOTE_LABEL[doc].toLowerCase()}`}
-            </Button>
             {doc === "invoice" ? (
-              <Button
-                variant="primary"
+              <SplitButton
                 disabled={create.isPending || preview?.can_save === false}
                 onClick={() => void onSubmit(undefined, true)}
+                actions={[{ label: "Save bill", onSelect: () => void onSubmit(undefined, false) }]}
               >
-                <Printer size={18} aria-hidden="true" /> Save &amp; Print
+                {create.isPending ? "Saving…" : "Save & Print"}
+              </SplitButton>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={createQuote.isPending || preview?.can_save === false}
+              >
+                {createQuote.isPending ? "Saving…" : `Save ${QUOTE_LABEL[doc].toLowerCase()}`}
               </Button>
-            ) : null}
+            )}
           </div>
         </form>
 
@@ -895,12 +910,34 @@ export function BillEntryPage() {
                 <span>Taxable value</span>
                 <span>{formatMoney(preview.taxable_value)}</span>
               </span>
-              {taxByRate(preview.lines).map((g) => (
-                <span key={g.rate} className={styles.kv} data-testid={`tax-rate-${g.rate}`}>
-                  <span>GST {g.rate}%</span>
-                  <span>{formatMoney(g.tax)}</span>
-                </span>
-              ))}
+              {taxByRate(preview.lines).map((g) => {
+                const half = trimDecimal(String(Number(g.rate) / 2));
+                return (
+                  <Fragment key={g.rate}>
+                    <span className={styles.kv} data-testid={`tax-rate-${g.rate}`}>
+                      <span>GST {g.rate}%</span>
+                      <span>{formatMoney(g.tax)}</span>
+                    </span>
+                    {intra ? (
+                      <>
+                        <span className={styles.kv} data-testid={`tax-rate-${g.rate}-cgst`}>
+                          <span>CGST {half}%</span>
+                          <span>{formatMoney(g.cgst)}</span>
+                        </span>
+                        <span className={styles.kv} data-testid={`tax-rate-${g.rate}-sgst`}>
+                          <span>SGST {half}%</span>
+                          <span>{formatMoney(g.sgst)}</span>
+                        </span>
+                      </>
+                    ) : (
+                      <span className={styles.kv} data-testid={`tax-rate-${g.rate}-igst`}>
+                        <span>IGST {g.rate}%</span>
+                        <span>{formatMoney(g.igst)}</span>
+                      </span>
+                    )}
+                  </Fragment>
+                );
+              })}
               {intra ? (
                 <>
                   <span className={styles.kv}>

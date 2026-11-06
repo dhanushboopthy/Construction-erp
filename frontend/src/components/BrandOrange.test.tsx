@@ -1,6 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { Pencil } from "lucide-react";
 
+import { createQueryClient } from "@/api/queryClient";
+import { App } from "@/App";
+import { mockApi, OWNER, session } from "@/test/mockApi";
+
 import { Button } from "./Button";
 import { RowIconButton } from "./DataTable";
 import { Pager } from "./Pager";
@@ -35,6 +39,54 @@ describe("brand orange marker", () => {
   it("marks nothing in a pager with a single page", () => {
     render(<Pager page={1} size={10} total={5} noun="bills" onPage={() => {}} />);
     expect(document.querySelectorAll("[data-brand-orange]")).toHaveLength(0);
+  });
+});
+
+describe("brand orange marker on the shell and sign-in", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("marks only the active nav pill", async () => {
+    mockApi({
+      ...session(OWNER),
+      "GET /tenant": () => ({ body: { name: "Anand Steels", tagline: "Bill fast." } }),
+      "GET /stock": () => ({ body: [] }),
+      "GET /eway-bills/pending": () => ({ body: [] }),
+    });
+    window.history.pushState({}, "", "/items");
+    render(<App client={createQueryClient()} />);
+    await screen.findByRole("main");
+    // The page itself may hold primary buttons; look at the sidebar only.
+    const marked = document.querySelectorAll("aside [data-brand-orange]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toHaveAttribute("aria-current", "page");
+    expect(marked[0]).toHaveAttribute("href", "/items");
+  });
+
+  it("marks the Sign in button", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.endsWith("/api/v1/tenant")) {
+          return new Response(
+            JSON.stringify({
+              slug: "acme",
+              status: "active",
+              name: "Acme Steels",
+              tagline: "Bill fast.",
+              logo_url: null,
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ code: "NOT_AUTHENTICATED" }), { status: 401 });
+      }),
+    );
+    window.history.pushState({}, "", "/");
+    render(<App client={createQueryClient()} />);
+    const button = await screen.findByRole("button", { name: "Sign in" });
+    expect(button).toHaveAttribute("data-brand-orange");
+    expect(document.querySelectorAll("[data-brand-orange]")).toHaveLength(1);
   });
 });
 

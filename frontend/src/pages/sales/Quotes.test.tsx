@@ -43,6 +43,9 @@ const PREVIEW = {
       taxable: "56000.00",
       gst_rate: "18.00",
       tax: "10080.00",
+      cgst: "5040.00",
+      sgst: "5040.00",
+      igst: "0.00",
       line_total: "66080.00",
       fulfilment_source: "shop",
       stock_available: null,
@@ -168,7 +171,8 @@ describe("Quotations and proforma invoices", () => {
     expect(await screen.findByText(/Billing quotation S1Q\/26-27\/00001/)).toBeVisible();
     await vi.waitFor(() => expect(screen.getByLabelText("Item 1")).toHaveValue("10"));
     expect(screen.queryByLabelText("Document")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Save bill" }));
+    await user.click(screen.getByRole("button", { name: "More save options" }));
+    await user.click(screen.getByRole("menuitem", { name: "Save bill" }));
     await vi.waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/invoices")).toBe(true),
     );

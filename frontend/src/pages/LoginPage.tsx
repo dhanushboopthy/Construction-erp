@@ -196,6 +196,7 @@ export function LoginPage() {
           <button
             type="submit"
             className={styles.submit}
+            data-brand-orange=""
             disabled={busy || closed !== null}
             aria-busy={busy}
           >

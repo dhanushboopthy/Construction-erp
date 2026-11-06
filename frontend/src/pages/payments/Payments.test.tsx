@@ -186,6 +186,9 @@ describe("Owner approval at the counter", () => {
           taxable: "56000.00",
           gst_rate: "18.00",
           tax: "10080.00",
+          cgst: "5040.00",
+          sgst: "5040.00",
+          igst: "0.00",
           line_total: "66080.00",
           fulfilment_source: "shop",
           stock_available: "5000.000",
@@ -235,7 +238,7 @@ describe("Owner approval at the counter", () => {
       { name: /Owner approval needed to sell on credit/ },
       { timeout: 3000 },
     );
-    expect(screen.getByRole("button", { name: "Save bill" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Save & Print/ })).toBeDisabled();
     await user.click(within(prompt).getByRole("button", { name: "Approve with PIN" }));
     expect(within(prompt).getByText("The PIN is 4 to 12 digits.")).toBeVisible();
     await user.type(within(prompt).getByLabelText("Owner PIN"), "4821");
@@ -243,7 +246,7 @@ describe("Owner approval at the counter", () => {
     await user.click(within(prompt).getByRole("button", { name: "Approve with PIN" }));
 
     await vi.waitFor(
-      () => expect(screen.getByRole("button", { name: "Save bill" })).toBeEnabled(),
+      () => expect(screen.getByRole("button", { name: /Save & Print/ })).toBeEnabled(),
       { timeout: 3000 },
     );
     expect(calls.find((c) => c.path === "/approvals")?.body).toEqual({

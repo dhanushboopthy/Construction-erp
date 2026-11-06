@@ -53,6 +53,9 @@ const PREVIEW_OK = {
       taxable: "56000.00",
       gst_rate: "18.00",
       tax: "10080.00",
+      cgst: "5040.00",
+      sgst: "5040.00",
+      igst: "0.00",
       line_total: "66080.00",
       fulfilment_source: "shop",
       stock_available: "5000.000",
@@ -105,7 +108,8 @@ describe("Billing", () => {
     expect(screen.getByText(/4000 kg left/)).toBeVisible();
     expect(screen.getByText(/CGST \+ SGST/)).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Save bill" }));
+    await user.click(screen.getByRole("button", { name: "More save options" }));
+    await user.click(screen.getByRole("menuitem", { name: "Save bill" }));
     await vi.waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/invoices")).toBe(true),
     );
@@ -164,7 +168,7 @@ describe("Billing", () => {
     await user.selectOptions(screen.getByLabelText("Item 1"), "10");
     await user.type(screen.getByLabelText("Quantity"), "500");
     expect(await screen.findByText(/Only 100 kg/, {}, { timeout: 3000 })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save bill" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Save & Print/ })).toBeDisabled();
   });
 
   it("lets the owner discount a line, with a reason", async () => {

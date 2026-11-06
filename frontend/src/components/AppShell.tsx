@@ -1,6 +1,6 @@
 import { Bell } from "lucide-react";
 import { useRef } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useMatch } from "react-router";
 
 import { useTenant } from "@/api/tenant";
 import { useAuth } from "@/auth/AuthContext";
@@ -31,11 +31,14 @@ function NavItem({ module: m }: { module: ModuleLink }) {
   // The user's own shortcut for this screen, else the default ("Alt+2").
   const combo = useComboFor(goId(m.path)) ?? `Alt+${m.shortcut.toUpperCase()}`;
   const spoken = combo.replaceAll("+", " ");
+  // Same test NavLink uses for its active class; the orange pill is a documented contrast exception.
+  const active = useMatch({ path: m.path, end: m.path === "/" }) !== null;
   return (
     <li>
       <NavLink
         to={m.path}
         end={m.path === "/"}
+        data-brand-orange={active ? "" : undefined}
         title={`${m.navLabel ?? m.label} (${spoken})`}
         className={({ isActive }) => (isActive ? styles.active : undefined)}
       >

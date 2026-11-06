@@ -10496,6 +10496,12 @@ export interface components {
             gst_rate: string;
             /** Tax */
             tax: string;
+            /** Cgst */
+            cgst: string;
+            /** Sgst */
+            sgst: string;
+            /** Igst */
+            igst: string;
             /** Line Total */
             line_total: string;
             fulfilment_source: components["schemas"]["FulfilmentSource"];

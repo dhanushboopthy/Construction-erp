@@ -71,15 +71,37 @@ interface Violation {
   nodes: { target: unknown[] }[];
 }
 
-async function axeOn(page: Page): Promise<Violation[]> {
+/**
+ * In the light theme the Buildora orange (white on an orange gradient, 2.7 to 3.5:1) is a
+ * documented exception (docs/UI_BUILDORA_PLAN.md D5, docs/DESIGN.md). axe cannot scope one rule
+ * to a selector, so after the run, colour-contrast nodes inside `[data-brand-orange]` are dropped
+ * and a colour-contrast violation with no nodes left disappears. Every other node, rule and
+ * theme is still held to 4.5:1. The floor on the orange itself is tested in tokens.test.ts.
+ */
+async function axeOn(page: Page, theme: "light" | "dark"): Promise<Violation[]> {
   await page.addScriptTag({ path: AXE });
-  return page.evaluate(async () => {
+  return page.evaluate(async (t) => {
     // @ts-expect-error axe is injected into the page
     const result = await window.axe.run(document, {
       runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"],
     });
-    return result.violations;
-  });
+    const inOrange = (target: unknown[]): boolean => {
+      // Only plain selectors (no iframe or shadow-DOM paths) can be resolved here.
+      if (target.length !== 1 || typeof target[0] !== "string") return false;
+      const el = document.querySelector(target[0]);
+      return el !== null && el.closest("[data-brand-orange]") !== null;
+    };
+    const kept: Violation[] = [];
+    for (const v of result.violations as Violation[]) {
+      if (t === "light" && v.id === "color-contrast") {
+        const nodes = v.nodes.filter((n) => !inOrange(n.target));
+        if (nodes.length > 0) kept.push({ ...v, nodes });
+      } else {
+        kept.push(v);
+      }
+    }
+    return kept;
+  }, theme);
 }
 
 async function runAxe(browser: Browser) {
@@ -101,7 +123,7 @@ async function runAxe(browser: Browser) {
           await page.goto(`${base}${p}`);
           await settle(page, role === "anonymous");
           screens += 1;
-          for (const v of await axeOn(page)) {
+          for (const v of await axeOn(page, theme)) {
             if (v.impact === "serious" || v.impact === "critical") {
               const where = v.nodes
                 .slice(0, 3)

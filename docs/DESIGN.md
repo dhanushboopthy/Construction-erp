@@ -9,6 +9,10 @@ search results.
 
 ## Look
 
+**Next:** the "Buildora" refresh ([UI_BUILDORA_PLAN](UI_BUILDORA_PLAN.md), mock-ups in
+`docs/design/buildora/`) is planned and replaces this section task by task. Until a task ships,
+what follows is the shipped look.
+
 "Site navy" (from the owner's reference, October 2026; plan in
 [UI_REFACTOR_PLAN](UI_REFACTOR_PLAN.md)): a cool-grey canvas, white cards with radius 12 and one
 soft shadow, a navy sidebar in both themes, and a single orange accent for actions, links and the

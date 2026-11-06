@@ -98,6 +98,28 @@ T5–T9 in any order.
 | T9 | Polish and QA | No serious axe violations; printed bill unchanged | **Done** (`style/ui-polish`; `npm run qa` for axe, motion and keys; bill PDFs match `main`; there is no quotation to compare) |
 | T10 | Tenant logo (optional) | Owner-only upload; needs a migration | **Done** (`style/ui-logo`; migration 0023; `GET /tenant/logo` is open; stored per company; the Duolink admin never shows it) |
 
+## UI refresh 2 ("Buildora")
+
+The owner's November 2026 mock-ups (`docs/design/buildora/`), planned in
+[UI_BUILDORA_PLAN](UI_BUILDORA_PLAN.md); one branch and PR per task (`style/buildora-<name>`).
+B1–B4 first, B5–B10 in any order, B11 last. The owner's decisions (6 Nov 2026) are in its section 10.
+
+| # | Task | Acceptance test | Status |
+| --- | --- | --- | --- |
+| B0 | Baseline | `npm run shots` "before" set for every route and role | Not started |
+| B1 | Tokens and design doc | `tokens.test.ts` covers every new pair; no raw hex | Not started |
+| B2 | Brand and art | Buildora lockup and header art, offline, decorative, dark variants | Not started |
+| B3 | Shell | Every module per role, shortcuts kept, orange active pill | Not started |
+| B4 | Components | Card, KpiCard, tinted StatusPill, DataTable actions and Pager, SplitButton tested | Not started |
+| B5 | Sign-in | Enter alone signs in; suspended company still disables the form | Not started |
+| B6 | Dashboard | Counter never requests receivables or profit | Not started |
+| B6a | Projects module (full) | Rules in SPEC first; contract value never reaches counter users; tenant RLS | Not started (rules to settle with the owner) |
+| B7 | Sales bills list | Paid / Partial / Unpaid from the API (`amount_due`, `payment_status`), pager | Not started |
+| B8 | New sales bill | `BillKeys.test.tsx` at 26 keys or fewer; one tax line per rate | Not started |
+| B9 | Sales bill view | Company is the seller; Print and PDF unchanged | Not started |
+| B10 | Every other screen | No cost to counter users; pager where the API pages | Not started |
+| B11 | Polish and QA | No serious axe violations; printed documents unchanged | Not started |
+
 ## Already in place (Milestones 0–1)
 
 - Backend: FastAPI app factory, settings with production safety checks, JSON logs, request ids,

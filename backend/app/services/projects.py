@@ -16,6 +16,7 @@ from app.core.errors import BusinessRuleError, ConflictError, NotFoundError
 from app.core.tenancy import current_tenant_id
 from app.domain import projects as rules
 from app.domain.money import ZERO, money
+from app.models.enums import PartyType
 from app.models.masters import Party, Site
 from app.models.projects import Project
 from app.models.returns import CreditNote
@@ -47,13 +48,20 @@ def _billed_by_site(db: Session, site_ids: set[int]) -> dict[int, Decimal]:
 def _views(db: Session, rows: list[Project]) -> list[ProjectOut]:
     today = today_ist()
     billed = _billed_by_site(db, {r.site_id for r in rows})
+    tenant_id = current_tenant_id(db)
     parties = {
         p.id: p.name
-        for p in db.execute(select(Party).where(Party.id.in_({r.party_id for r in rows}))).scalars()
+        for p in db.execute(
+            select(Party).where(
+                Party.tenant_id == tenant_id, Party.id.in_({r.party_id for r in rows})
+            )
+        ).scalars()
     }
     sites = {
         s.id: s.name
-        for s in db.execute(select(Site).where(Site.id.in_({r.site_id for r in rows}))).scalars()
+        for s in db.execute(
+            select(Site).where(Site.tenant_id == tenant_id, Site.id.in_({r.site_id for r in rows}))
+        ).scalars()
     }
     out = []
     for r in rows:
@@ -126,9 +134,15 @@ def create(db: Session, data: ProjectCreate, *, actor_id: int) -> Project:
     party = db.get(Party, data.party_id)
     if party is None or party.tenant_id != tenant_id:
         raise NotFoundError("Customer not found", field="party_id")
+    if party.type is PartyType.SUPPLIER:
+        raise BusinessRuleError(
+            "A project is for a customer, not a supplier", code="NOT_A_CUSTOMER", field="party_id"
+        )
     site = db.get(Site, data.site_id)
     if site is None or site.tenant_id != tenant_id or site.party_id != party.id:
         raise NotFoundError("That site does not belong to this customer", field="site_id")
+    if not site.is_active:
+        raise BusinessRuleError("That site is switched off", code="SITE_INACTIVE", field="site_id")
     if data.end_date is not None and data.end_date < data.start_date:
         raise BusinessRuleError(
             "The end date cannot be before the start date",

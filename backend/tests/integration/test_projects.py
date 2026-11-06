@@ -106,6 +106,12 @@ def test_the_site_must_belong_to_the_customer_and_dates_must_be_in_order(client,
     assert make(client, world).status_code == 409
 
 
+def test_a_supplier_cannot_have_a_project(client, world):  # noqa: F811
+    wrong = make(client, world, party_id=world["supplier"]["id"])
+    assert wrong.status_code == 409
+    assert wrong.json()["code"] == "NOT_A_CUSTOMER"
+
+
 def test_the_accountant_reads_and_the_counter_is_refused(client, world):  # noqa: F811
     made = make(client, world).json()
     accountant = login(client, *ACCOUNTANT)

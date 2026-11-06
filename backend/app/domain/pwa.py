@@ -10,7 +10,7 @@ import struct
 from dataclasses import asdict, dataclass
 from typing import Any
 
-PRODUCT = "Construction ERP"
+PRODUCT = "Buildora"
 THEME_COLOR = "#0f1e33"
 SHORT_NAME_MAX = 12  # what fits under an icon on a phone's home screen
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -24,8 +24,9 @@ class Icon:
     purpose: str = "any"
 
 
-# The Duolink mark, served from the app's own files: an icon the browser can always load, so
-# the app installs even when the company has no logo or its logo will not do.
+# The Buildora mark (files keep their early names), served from the app's own files: an icon the
+# browser can always load, so the app installs even when the company has no logo or its logo
+# will not do.
 MARK_ICONS = (
     Icon("/icons/duolink-mark.svg", "image/svg+xml", "any"),
     Icon("/icons/duolink-maskable.svg", "image/svg+xml", "any", "maskable"),

@@ -418,6 +418,20 @@ CATALOGUE: tuple[Kind, ...] = (
         ),
     ),
     Kind(
+        "projects",
+        "Projects",
+        ("project",),
+        ("project",),
+        _view(
+            "Id",
+            "Name",
+            "Start",
+            "End",
+            "SELECT id::text, name, start_date::text, coalesce(end_date::text, '') FROM project "
+            "WHERE tenant_id = :t ORDER BY id DESC LIMIT 25",
+        ),
+    ),
+    Kind(
         "parties",
         "Parties and sites",
         ("site", "party"),
@@ -441,6 +455,7 @@ CATALOGUE: tuple[Kind, ...] = (
             "payments",
             "orders",
             "transport",
+            "projects",
             "ledgers",
         ),
     ),

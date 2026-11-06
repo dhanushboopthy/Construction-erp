@@ -22,6 +22,7 @@ from app.api.v1 import (
     orders,
     parties,
     payments,
+    projects,
     purchases,
     quotes,
     rates,
@@ -86,3 +87,4 @@ api_router.include_router(tally.router)
 api_router.include_router(controls.router)
 api_router.include_router(orders.router)
 api_router.include_router(demand.router)
+api_router.include_router(projects.router)

@@ -35,6 +35,7 @@ from app.models.platform import (
     PlatformPlanPrice,
     PlatformSession,
 )
+from app.models.projects import Project
 from app.models.purchasing import CostComponent, Payment, Purchase, PurchaseCost, PurchaseLine
 from app.models.rates import CustomerRate, ItemMargin, MarketRate
 from app.models.receivables import BadDebtWriteoff
@@ -113,6 +114,7 @@ __all__ = [
     "PlatformPlan",
     "PlatformPlanPrice",
     "PlatformSession",
+    "Project",
     "Purchase",
     "PurchaseCost",
     "PurchaseLine",

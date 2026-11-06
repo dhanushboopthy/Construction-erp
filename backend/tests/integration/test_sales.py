@@ -2,6 +2,7 @@
 
 import re
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -556,6 +557,20 @@ def test_preview_shows_totals_and_problems_without_saving(client, world):
     )
     text = str(good)
     assert "cost" not in text.lower()
+
+
+def test_preview_lines_carry_their_own_cgst_sgst_igst(client, world):
+    counter = login(client, *COUNTER)
+    data = client.post(
+        "/api/v1/invoices/preview",
+        headers=counter,
+        json=body(world, [line(world, "tmt", "1", "ton")]),
+    ).json()
+    row = data["lines"][0]
+    assert Decimal(row["cgst"]) + Decimal(row["sgst"]) + Decimal(row["igst"]) == Decimal(row["tax"])
+    # The lines add up to the bill's own tax lines.
+    for part in ("cgst", "sgst", "igst"):
+        assert sum(Decimal(x[part]) for x in data["lines"]) == Decimal(data[part])
 
 
 def test_list_filters_and_pdf(client, world):

@@ -150,6 +150,9 @@ class PreviewLineOut(Schema):
     taxable: Decimal
     gst_rate: Decimal
     tax: Decimal
+    cgst: Decimal
+    sgst: Decimal
+    igst: Decimal
     line_total: Decimal
     fulfilment_source: FulfilmentSource
     stock_available: Decimal | None

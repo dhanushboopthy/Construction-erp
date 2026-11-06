@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ChevronRight, ReceiptText, UserRound } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { toFormError } from "@/api/errors";
@@ -20,6 +21,7 @@ import { ApprovalPrompt } from "@/components/ApprovalPrompt";
 import { Button } from "@/components/Button";
 import { SelectField, TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
+import { PageHeader } from "@/components/PageHeader";
 import { formatMoney, trimDecimal } from "@/lib/format";
 import { newUuid } from "@/lib/uuid";
 import { ItemEditor } from "@/pages/items/ItemEditor";
@@ -344,10 +346,23 @@ export function BillEntryPage() {
 
   return (
     <section aria-labelledby="bill-title" className={styles.page}>
+      <nav aria-label="Breadcrumb" className={styles.crumbs}>
+        <Link to="/sales">Sales Bills</Link>
+        <ChevronRight size={14} aria-hidden="true" />
+        <span aria-current="page">
+          {doc === "invoice" ? "New Bill" : `New ${QUOTE_LABEL[doc]}`}
+        </span>
+      </nav>
+      <PageHeader
+        title={doc === "invoice" ? "New Sales Bill" : `New ${QUOTE_LABEL[doc].toLowerCase()}`}
+        titleId="bill-title"
+        subtitle={
+          doc === "invoice"
+            ? "Create GST invoice for material sales."
+            : "An estimate or proforma for the customer."
+        }
+      />
       <div className={styles.toolbar}>
-        <h1 id="bill-title" className={styles.title}>
-          {doc === "invoice" ? "New bill" : `New ${QUOTE_LABEL[doc].toLowerCase()}`}
-        </h1>
         <Link to="/stock/lost-sales">Asked for, out of stock? Log it</Link>
         {onlyShop ? (
           <p className={styles.sub}>
@@ -375,6 +390,9 @@ export function BillEntryPage() {
           className={styles.stack}
         >
           <div className={styles.headerGrid}>
+            <h2 className={styles.cardTitle}>
+              <UserRound size={20} aria-hidden="true" /> Customer &amp; Bill Details
+            </h2>
             {fromQuoteId ? null : (
               <SelectField
                 label="Document"
@@ -757,7 +775,9 @@ export function BillEntryPage() {
           aria-live="polite"
           hidden={side.kind !== "totals"}
         >
-          <h3 id="totals-title">Bill</h3>
+          <h3 id="totals-title">
+            <ReceiptText size={20} aria-hidden="true" /> Bill Summary
+          </h3>
           {previewError ? <p className={styles.formError}>{previewError}</p> : null}
           {!preview && !previewError ? (
             <p className={styles.sub}>

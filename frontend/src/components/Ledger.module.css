@@ -617,10 +617,38 @@ fieldset.choices legend {
   box-shadow: var(--shadow-raised);
 }
 
-/* The totals card on the entry screens: navy, with the grand total large and white. */
+/* The summary card on the entry screens: white, with the grand total on the orange band. */
 .preview {
-  background: var(--color-hero);
-  color: var(--color-on-hero);
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  color: var(--color-label);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-secondary);
+  font-size: var(--text-sm);
+}
+
+.crumbs a {
+  font-weight: 600;
+}
+
+.cardTitle {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+
+.cardTitle svg,
+.preview h3 svg {
+  color: var(--color-brand-orange);
 }
 
 /* The bill's totals step aside while a new customer or item is being added; a quotation takes
@@ -631,33 +659,21 @@ fieldset.choices legend {
 }
 
 .preview h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--text-md);
+  font-weight: 800;
 }
 
 .preview .sub {
-  color: var(--color-on-hero-muted);
-}
-
-.preview .kvStrong {
-  border-top-color: var(--color-sidebar-line);
+  color: var(--color-secondary);
 }
 
 .preview .billTotal {
-  padding: var(--space-3) 0 var(--space-2);
-  border-top: 1px solid var(--color-sidebar-line);
-  border-radius: 0;
-  background: none;
-}
-
-.preview .formError,
-.preview .problem {
-  background: var(--color-sidebar-hover);
-  color: var(--color-on-hero-critical);
-}
-
-.preview .negative {
-  color: var(--color-on-hero-critical);
+  background: var(--color-total-band);
+  color: var(--color-label);
 }
 
 .kv {

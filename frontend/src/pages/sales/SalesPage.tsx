@@ -207,7 +207,11 @@ export function SalesPage() {
           }
           rowActions={(r) => (
             <>
-              <RowIconButton label={`View ${r.number}`} icon={Eye} onClick={() => setOpen(r.id)} />
+              <RowIconButton
+                label={`View ${r.number}`}
+                icon={Eye}
+                onClick={() => void navigate(`/sales/${r.id}`)}
+              />
               <RowIconButton
                 label={`Print ${r.number}`}
                 icon={Printer}

@@ -162,6 +162,21 @@ export async function openFile(path: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Hand a PDF to the device's share sheet; where there is none, download it instead. */
+export async function shareFile(path: string, filename: string): Promise<void> {
+  const blob = await company.fetchFile(path);
+  const file = new File([blob], filename, { type: blob.type || "application/pdf" });
+  if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: filename });
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === "AbortError")) throw err;
+    }
+    return;
+  }
+  await downloadFile(path, filename);
+}
+
 /** Download a file (spreadsheet, PDF) with the access token and hand it to the browser. */
 export async function downloadFile(path: string, filename: string): Promise<void> {
   const url = URL.createObjectURL(await company.fetchFile(path));

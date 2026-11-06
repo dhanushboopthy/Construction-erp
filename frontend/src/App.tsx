@@ -25,6 +25,7 @@ import { CustomerRatesPage } from "@/pages/rates/CustomerRatesPage";
 import { RateBoardPage } from "@/pages/rates/RateBoardPage";
 import { RatesLayout } from "@/pages/rates/RatesLayout";
 import { BillEntryPage } from "@/pages/sales/BillEntryPage";
+import { BillViewPage } from "@/pages/sales/BillViewPage";
 import { QuotesPage } from "@/pages/sales/QuotesPage";
 import { SalesPage } from "@/pages/sales/SalesPage";
 import { PaymentsPage } from "@/pages/payments/PaymentsPage";
@@ -170,6 +171,14 @@ export function App({ client = queryClient }: { client?: QueryClient }) {
                   element={
                     <RequireRole roles={["owner", "counter"]}>
                       <BillEntryPage />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/sales/:id"
+                  element={
+                    <RequireRole roles={["owner", "counter", "accountant"]}>
+                      <BillViewPage />
                     </RequireRole>
                   }
                 />

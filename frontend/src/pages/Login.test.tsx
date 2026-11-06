@@ -26,9 +26,8 @@ describe("Sign-in page", () => {
     });
     renderLogin();
     expect(await screen.findAllByText("Anand Steels")).not.toHaveLength(0);
-    expect(screen.getByText("Bill fast. Close on time.")).toBeVisible();
     expect(screen.getByText("AS")).toBeVisible();
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in to the shop" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in to Buildora" })).toBeVisible();
     // Asked without a token: nobody is signed in.
     const call = calls.find((c) => c.path === "/tenant");
     expect(call?.headers.authorization).toBeUndefined();

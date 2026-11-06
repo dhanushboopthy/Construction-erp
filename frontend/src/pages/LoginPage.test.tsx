@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { createQueryClient } from "@/api/queryClient";
 import { App } from "@/App";
@@ -35,9 +35,7 @@ describe("LoginPage", () => {
       },
     });
     renderApp();
-    const brand = await screen.findByRole("complementary", { name: "About this shop" });
-    expect(await within(brand).findByText("Acme Steels")).toBeInTheDocument();
-    expect(within(brand).getByText("Bill fast. Close on time.")).toBeInTheDocument();
+    expect(await screen.findByText("Acme Steels")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 

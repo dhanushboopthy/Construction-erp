@@ -1,3 +1,4 @@
+import { Boxes, Eye, EyeOff, HardHat, Lock, LogIn, Receipt, User, ChartColumn } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 
@@ -5,13 +6,23 @@ import { adminApi } from "@/admin/client";
 import { ApiError, json } from "@/api/client";
 import { useTenant } from "@/api/tenant";
 import { useAuth } from "@/auth/AuthContext";
+import { BRAND } from "@/brand";
+import { BrandLockup } from "@/components/BrandLockup";
 import { BrandMark } from "@/components/BrandMark";
+import { SignInArt, Waves } from "@/components/BuildoraArt";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 import styles from "./LoginPage.module.css";
 
 /** Answers of GET /tenant that mean nobody can sign in at this address (ADR 0011). */
 const CLOSED = new Set(["TENANT_NOT_FOUND", "TENANT_SUSPENDED", "TENANT_CANCELLED"]);
+
+const FEATURES = [
+  { label: "Inventory", icon: Boxes },
+  { label: "Sales & Billing", icon: Receipt },
+  { label: "Projects", icon: HardHat },
+  { label: "Reports", icon: ChartColumn },
+] as const;
 
 export function LoginPage() {
   const { user, signIn } = useAuth();
@@ -24,6 +35,8 @@ export function LoginPage() {
   const location = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -58,51 +71,122 @@ export function LoginPage() {
     }
   }
 
-  // Whose shop this is comes from the API, before anyone has signed in. If it cannot be read the
-  // page still works and says only the product name.
+  // Whose company this is comes from the API, before anyone has signed in. If it cannot be read
+  // the page still works and says only the product name.
   const name = tenant.data?.name;
 
   return (
     <main className={styles.page}>
-      <ThemeToggle className={styles.themeCorner} />
-      <aside className={styles.brand} aria-label="About this shop">
-        <BrandMark name={name} logoUrl={tenant.data?.logo_url} className={styles.appIcon} />
-        <p className={styles.brandName}>{name ?? "Construction ERP"}</p>
-        {tenant.data ? <p className={styles.tagline}>{tenant.data.tagline}</p> : null}
-        <p className={styles.product}>Construction ERP</p>
-      </aside>
+      <Waves />
+      <header className={styles.top}>
+        <span className={styles.maker}>
+          <span className={styles.makerTile} aria-hidden="true">
+            D
+          </span>
+          <span className={styles.makerText}>
+            <strong>{BRAND.maker}</strong>
+            <small>Technologies</small>
+          </span>
+        </span>
+        <ThemeToggle className={styles.themeCorner} />
+      </header>
+      <section className={styles.promo} aria-label={`About ${BRAND.product}`}>
+        <BrandLockup size="lg" tone="onLight" sub={BRAND.descriptor} />
+        <h2 className={styles.headline}>
+          Construction Materials Management,
+          <span className={styles.accent}> Simplified.</span>
+        </h2>
+        <p className={styles.lead}>Bill fast. Track inventory. Manage projects. Close on time.</p>
+        <ul className={styles.features}>
+          {FEATURES.map(({ label, icon: Icon }) => (
+            <li key={label}>
+              <span className={styles.featureTile} aria-hidden="true">
+                <Icon size={28} strokeWidth={1.6} />
+              </span>
+              {label}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <SignInArt />
       <div className={styles.formSide}>
         <form
           className={styles.card}
           onSubmit={(e) => void onSubmit(e)}
           aria-describedby="login-error"
         >
-          <h1 className={styles.title}>Sign in to the shop</h1>
-          <p className={styles.subtitle}>{name ?? "Construction ERP"}</p>
+          <h1 className={styles.title}>
+            Sign in to <span className={styles.accent}>{BRAND.product}</span>
+          </h1>
+          <div className={styles.company}>
+            <BrandMark name={name} logoUrl={tenant.data?.logo_url} className={styles.companyTile} />
+            <p className={styles.subtitle}>{name ?? BRAND.descriptor}</p>
+          </div>
           <label className={styles.field}>
-            Username
-            <input
-              autoFocus
-              autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              disabled={closed !== null}
-              required
-            />
+            <span className={styles.fieldLabel}>
+              <User size={16} aria-hidden="true" /> Username
+            </span>
+            <span className={styles.control}>
+              <User size={18} aria-hidden="true" className={styles.controlIcon} />
+              <input
+                autoFocus
+                autoComplete="username"
+                placeholder="Enter your username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                disabled={closed !== null}
+                required
+              />
+            </span>
           </label>
           <label className={styles.field}>
-            Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={closed !== null}
-              required
-            />
+            <span className={styles.fieldLabel}>
+              <Lock size={16} aria-hidden="true" /> Password
+            </span>
+            <span className={styles.control}>
+              <Lock size={18} aria-hidden="true" className={styles.controlIcon} />
+              <input
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={closed !== null}
+                required
+              />
+              <button
+                type="button"
+                className={styles.reveal}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? (
+                  <EyeOff size={18} aria-hidden="true" />
+                ) : (
+                  <Eye size={18} aria-hidden="true" />
+                )}
+              </button>
+            </span>
           </label>
+          <p className={styles.forgotRow}>
+            <button
+              type="button"
+              className={styles.forgot}
+              aria-expanded={forgot}
+              onClick={() => setForgot((v) => !v)}
+            >
+              Forgot password?
+            </button>
+          </p>
+          {forgot ? (
+            <p role="note" className={styles.note}>
+              Ask the shop owner to reset it in Settings › Users. The owner can contact Duolink
+              support.
+            </p>
+          ) : null}
           {state?.changed ? (
-            <p role="status" className={styles.subtitle}>
+            <p role="status" className={styles.note}>
               Password changed. Sign in with the new one.
             </p>
           ) : null}
@@ -115,8 +199,12 @@ export function LoginPage() {
             disabled={busy || closed !== null}
             aria-busy={busy}
           >
+            <LogIn size={20} aria-hidden="true" />
             {busy ? "Signing in…" : "Sign in"}
           </button>
+          <p className={styles.product}>
+            A product of <strong>{BRAND.makerFull}</strong>
+          </p>
         </form>
       </div>
     </main>

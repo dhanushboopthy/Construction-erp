@@ -107,14 +107,14 @@ B1–B4 first, B5–B10 in any order, B11 last. The owner's decisions (6 Nov 202
 | # | Task | Acceptance test | Status |
 | --- | --- | --- | --- |
 | B0 | Baseline | `npm run shots` "before" set for every route and role | Not started |
-| B1 | Tokens and design doc | `tokens.test.ts` covers every new pair; no raw hex | Not started |
-| B2 | Brand and art | Buildora lockup and header art, offline, decorative, dark variants | Not started |
-| B3 | Shell | Every module per role, shortcuts kept, orange active pill | Not started |
-| B4 | Components | Card, KpiCard, tinted StatusPill, DataTable actions and Pager, SplitButton tested | Not started |
-| B5 | Sign-in | Enter alone signs in; suspended company still disables the form | Not started |
+| B1 | Tokens and design doc | `tokens.test.ts` covers every new pair; no raw hex | **Done in code** (`tokens.css`, `tokens.test.ts`); the DESIGN.md "Look" and "Tokens" sections still describe Site navy |
+| B2 | Brand and art | Buildora lockup and header art, offline, decorative, dark variants | **Partly done**: lockup, mark, header, sidebar and sign-in art are inline SVG stand-ins (no dark-specific art yet); favicon, PWA icons and manifest names not changed |
+| B3 | Shell | Every module per role, shortcuts kept, orange active pill | **Done** (sidebar lockup, Title Case labels, orange pill, foot art, floating top bar; company name in the account menu) |
+| B4 | Components | Card, KpiCard, tinted StatusPill, DataTable actions and Pager, SplitButton tested | **Partly done**: KpiCard, StatusPill, DataTable row actions and band header, `Pager` (tested), primary button. Not built: `Card`, `SplitButton`, `Breadcrumb`, roving focus on row actions (D12) |
+| B5 | Sign-in | Enter alone signs in; suspended company still disables the form | **Done** (`LoginPage`; Forgot password note; no Remember me) |
 | B6 | Dashboard | Counter never requests receivables or profit | Not started |
 | B6a | Projects module (full) | Rules in SPEC first; contract value never reaches counter users; tenant RLS | Not started (rules to settle with the owner) |
-| B7 | Sales bills list | Paid / Partial / Unpaid from the API (`amount_due`, `payment_status`), pager | Not started |
+| B7 | Sales bills list | Paid / Partial / Unpaid from the API (`amount_due`, `payment_status`), pager | **Done in code**: domain function with unit tests passing; the integration test is written but has **not been run** (no database in the build environment); `schema.d.ts` edited by hand, regenerate it with the backend up |
 | B8 | New sales bill | `BillKeys.test.tsx` at 26 keys or fewer; one tax line per rate | Not started |
 | B9 | Sales bill view | Company is the seller; Print and PDF unchanged | Not started |
 | B10 | Every other screen | No cost to counter users; pager where the API pages | Not started |

@@ -11,15 +11,17 @@
 :root {
   color-scheme: light;
 
-  --color-bg: #f3f5f8;
+  --color-bg: #fff8f2;
+  --color-bg-warm: #fdeee2;
+  --color-band: #f8f1ea;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-fill: #eef1f6;
-  --color-fill-hover: #e2e7ef;
+  --color-fill: #f8f1ea;
+  --color-fill-hover: #efe5da;
   --color-hover: rgb(15 30 51 / 4%);
   --color-label: #0f1e33;
   --color-secondary: #5b6678;
-  --color-separator: #e1e6ee;
+  --color-separator: #f0e6dc;
   /* Input and control borders: 3.8:1 on white, the non-text contrast floor is 3:1. */
   --color-control-border: #76839a;
 
@@ -42,6 +44,18 @@
   /* The plate a shop's logo sits on in the sidebar and sign-in: white, so any logo reads in both themes. */
   --color-logo-plate: #ffffff;
   --color-on-accent-bright: #0f1e33;
+  /* Buildora orange, exactly as the mock-ups (docs/UI_BUILDORA_PLAN.md D5): primary buttons and the
+     active nav pill. White on it is below 4.5:1, a documented exception for bold labels only. */
+  --color-brand-orange: #f97316;
+  --color-brand-orange-end: #ea580c;
+  --color-on-brand-orange: #ffffff;
+  --gradient-accent: linear-gradient(
+    135deg,
+    var(--color-brand-orange),
+    var(--color-brand-orange-end)
+  );
+  --color-accent-tile: #ffedd5;
+  --color-total-band: #ffedd5;
 
   /* The bill total card. */
   --color-hero: #0f1e33;
@@ -60,17 +74,19 @@
   --color-neutral-soft: rgb(100 116 139 / 10%);
   --color-focus: #c2410c;
 
-  /* Status pills: solid with white text in light mode, tinted with coloured text in dark. */
-  --pill-good-bg: var(--color-good);
-  --pill-good-fg: #ffffff;
-  --pill-warn-bg: var(--color-warn);
-  --pill-warn-fg: #ffffff;
-  --pill-critical-bg: var(--color-critical);
-  --pill-critical-fg: #ffffff;
-  --pill-neutral-bg: var(--color-neutral-pill);
-  --pill-neutral-fg: #ffffff;
-  --pill-accent-bg: var(--color-accent);
-  --pill-accent-fg: var(--color-on-accent);
+  /* Status pills: soft tint with coloured text in both themes. */
+  --pill-good-bg: #dcfce7;
+  --pill-good-fg: #15803d;
+  --pill-warn-bg: #fef3c7;
+  --pill-warn-fg: #b45309;
+  --pill-critical-bg: #fee2e2;
+  --pill-critical-fg: #b91c1c;
+  --pill-neutral-bg: #f1f5f9;
+  --pill-neutral-fg: #475569;
+  --pill-accent-bg: #ffedd5;
+  --pill-accent-fg: #c2410c;
+  --pill-info-bg: #dbeafe;
+  --pill-info-fg: #1d4ed8;
 
   /* Chart series (the sales-by-segment chart), from the Site navy palette. */
   --color-series-1: #c2410c;
@@ -78,7 +94,7 @@
   --color-series-3: #64748b;
   --color-series-4: #b4becc;
 
-  --color-bar: rgb(243 245 248 / 85%);
+  --color-bar: rgb(255 248 242 / 85%);
   --color-scrim: rgb(15 30 51 / 40%);
 
   --shadow-card: 0 1px 2px rgb(15 30 51 / 6%), 0 4px 16px -6px rgb(15 30 51 / 10%);
@@ -96,6 +112,7 @@
   --text-lg: 1.25rem;
   --text-xl: 1.875rem;
   --text-figure: 2.25rem;
+  --text-2xl: 2.75rem;
   --tracking-tight: -0.025em;
   --tracking-caps: 0.08em;
 
@@ -110,14 +127,16 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 12px;
+  --radius-card: 16px;
+  --radius-control: 10px;
   --radius-pill: 999px;
   --control-height: 42px;
-  --row-height: 64px;
+  --row-height: 68px;
   --icon-tile: 40px;
   --avatar-sm: 32px;
   --avatar-md: 40px;
   --bar-height: 8px;
-  --sidebar-width: 240px;
+  --sidebar-width: 256px;
   --topbar-height: 76px;
   --panel-width: 400px;
   --duration-fast: 180ms;
@@ -127,6 +146,8 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-bg: #0b1220;
+  --color-bg-warm: #141c2b;
+  --color-band: #1a2639;
   --color-surface: #131d2e;
   --color-surface-raised: #1a2639;
   --color-fill: #1d2a3f;
@@ -147,6 +168,13 @@
   --color-on-accent-muted: rgb(11 18 32 / 72%);
   --color-accent-bright: #fb923c;
   --color-hero: #1e3354;
+  --color-brand-orange: #fb923c;
+  --color-brand-orange-end: #f97316;
+  --color-on-brand-orange: #0b1220;
+  --color-accent-tile: rgb(251 146 60 / 16%);
+  --color-total-band: rgb(251 146 60 / 16%);
+  --pill-info-bg: rgb(147 197 253 / 16%);
+  --pill-info-fg: #93c5fd;
   --color-on-hero-muted: #b4c0d3;
   --color-good: #4ade80;
   --color-good-soft: rgb(74 222 128 / 14%);

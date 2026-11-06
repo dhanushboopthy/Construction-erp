@@ -1,0 +1,111 @@
+.mark {
+  display: block;
+  flex: none;
+}
+
+.markTile {
+  fill: var(--color-accent-bright);
+}
+
+.markBars {
+  fill: var(--color-on-brand-orange);
+}
+
+.scene {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.building rect,
+.building path {
+  stroke: var(--art-line, var(--color-control-border));
+  stroke-width: 2;
+}
+
+.crane path {
+  stroke: var(--art-crane, var(--color-accent-bright));
+  stroke-width: 2.4;
+}
+
+.hook,
+.counterweight {
+  stroke: var(--art-crane, var(--color-accent-bright));
+  stroke-width: 2;
+  fill: var(--art-crane, var(--color-accent-bright));
+  fill-opacity: 0.35;
+}
+
+.headerArt {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 0;
+  width: min(46%, 520px);
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 45%);
+  mask-image: linear-gradient(to right, transparent, black 45%);
+}
+
+.sidebarArt {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: auto;
+  --art-line: var(--color-on-sidebar-muted);
+  --art-crane: var(--color-on-sidebar-muted);
+}
+
+.wave {
+  fill: var(--color-accent-bright);
+  stroke: none;
+}
+
+.signInArt {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: min(48%, 640px);
+  height: auto;
+  pointer-events: none;
+}
+
+.waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.waveSoft {
+  fill: var(--color-accent-tile);
+}
+
+.waveSolid {
+  fill: var(--color-accent-bright);
+  fill-opacity: 0.9;
+}
+
+.waveSolidDeep {
+  fill: var(--color-brand-orange-end);
+}
+
+/* Art is absent from printouts and on narrow screens, where it would crowd the content. */
+@media (max-width: 900px) {
+  .headerArt,
+  .signInArt {
+    display: none;
+  }
+}
+
+@media print {
+  .headerArt,
+  .sidebarArt,
+  .signInArt,
+  .waves {
+    display: none;
+  }
+}

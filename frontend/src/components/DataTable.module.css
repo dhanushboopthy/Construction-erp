@@ -1,7 +1,7 @@
 .wrap {
   max-height: var(--table-max-height, 70vh);
   overflow: auto;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }

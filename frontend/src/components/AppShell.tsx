@@ -10,6 +10,7 @@ import {
   ReadOnlyReasonContext,
   SUPPORT_READ_ONLY_REASON,
 } from "@/auth/ReadOnlyContext";
+import { BRAND } from "@/brand";
 import { useAlerts } from "@/hooks/useAlerts";
 import { modulesFor, type ModuleLink } from "@/modules";
 import { ForcedUpdateWatch } from "@/pwa/AppUpdates";
@@ -18,7 +19,8 @@ import { useComboFor } from "@/shortcuts/ShortcutsContext";
 import { SupportBanner } from "@/supportAccess/SupportBanner";
 
 import styles from "./AppShell.module.css";
-import { BrandMark } from "./BrandMark";
+import { BrandLockup } from "./BrandLockup";
+import { SidebarArt } from "./BuildoraArt";
 import { iconFor } from "./moduleIcons";
 import { SubscriptionBanner } from "./SubscriptionBanner";
 import { TopBar } from "./TopBar";
@@ -34,11 +36,11 @@ function NavItem({ module: m }: { module: ModuleLink }) {
       <NavLink
         to={m.path}
         end={m.path === "/"}
-        title={`${m.label} (${spoken})`}
+        title={`${m.navLabel ?? m.label} (${spoken})`}
         className={({ isActive }) => (isActive ? styles.active : undefined)}
       >
         <Icon className={styles.icon} size={20} strokeWidth={1.9} aria-hidden="true" />
-        <span className={styles.label}>{m.label}</span>
+        <span className={styles.label}>{m.navLabel ?? m.label}</span>
         <kbd className={styles.kbd} aria-label={spoken}>
           {spoken}
         </kbd>
@@ -59,23 +61,15 @@ export function AppShell() {
   const where = user.locations.map((l) => `${l.code} · ${l.name}`).join(", ") || "All locations";
   const main = modules.filter((m) => m.path !== "/settings");
   const settings = modules.find((m) => m.path === "/settings");
-  // The name comes from the API. Until it arrives (or if it fails) the product name stands in.
-  const name = tenant.data?.name ?? "Construction ERP";
+  // The sidebar carries the product; the company's own name is in the account menu (D2).
+  const companyName = tenant.data?.name;
 
   return (
     <div className={styles.shell}>
       <ForcedUpdateWatch />
       <aside className={styles.sidebar} aria-label="Modules">
         <div className={styles.brand}>
-          <BrandMark
-            name={tenant.data ? name : undefined}
-            logoUrl={tenant.data?.logo_url}
-            className={styles.appIcon}
-          />
-          <span className={styles.brandText}>
-            <span className={styles.brandName}>{name}</span>
-            <span className={styles.brandSub}>Construction ERP</span>
-          </span>
+          <BrandLockup />
         </div>
         <nav className={styles.navArea} aria-label="Modules">
           <ul className={styles.nav}>
@@ -113,12 +107,20 @@ export function AppShell() {
             </ul>
           ) : null}
         </nav>
-        <p className={styles.tagline}>{tenant.data?.tagline}</p>
+        <div className={styles.foot}>
+          <SidebarArt />
+          <p className={styles.tagline}>
+            {BRAND.tagline[0]}
+            <br />
+            {BRAND.tagline[1]}
+          </p>
+        </div>
       </aside>
       <div className={styles.main}>
         <SupportBanner />
         <TopBar
           user={user}
+          companyName={companyName}
           where={where}
           onSignOut={() => void (support ? exitSupport() : signOut())}
           alerts={alerts}

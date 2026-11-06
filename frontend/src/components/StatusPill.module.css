@@ -34,3 +34,8 @@
   background: var(--pill-accent-bg);
   color: var(--pill-accent-fg);
 }
+
+.pill[data-tone="info"] {
+  background: var(--pill-info-bg);
+  color: var(--pill-info-fg);
+}

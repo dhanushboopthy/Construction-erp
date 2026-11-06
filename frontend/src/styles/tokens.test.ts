@@ -112,6 +112,23 @@ const PAIRS: [string, string, number, string?][] = [
   ["--color-series-1", "--color-surface", 3],
   ["--color-series-2", "--color-surface", 3],
   ["--color-series-3", "--color-surface", 3],
+  // Buildora additions (docs/UI_BUILDORA_PLAN.md section 5).
+  ["--color-label", "--color-band", 4.5],
+  ["--color-secondary", "--color-band", 4.5],
+  ["--color-accent", "--color-accent-tile", 4.5],
+  ["--color-label", "--color-total-band", 4.5],
+  ["--pill-info-fg", "--pill-info-bg", 4.5],
+  ["--color-control-border", "--color-band", 3],
+];
+
+/**
+ * The documented exception (D5): the picture's orange with a bold white label. Held at the
+ * measured ratio so it cannot get worse; dark mode uses navy text and meets the full floor.
+ */
+const BRAND_ORANGE_PAIRS: [string, string, number, number][] = [
+  // [foreground, background, light minimum, dark minimum]
+  ["--color-on-brand-orange", "--color-brand-orange", 2.7, 4.5],
+  ["--color-on-brand-orange", "--color-brand-orange-end", 3.5, 4.5],
 ];
 
 describe.each([
@@ -127,10 +144,26 @@ describe.each([
   });
 });
 
+describe.each([
+  ["light", LIGHT, 0],
+  ["dark", DARK, 1],
+] as const)("brand orange exception, %s theme", (_theme, tokens, which) => {
+  const white: Rgb = [255, 255, 255];
+  it.each(BRAND_ORANGE_PAIRS)("%s on %s", (fg, bg, lightMin, darkMin) => {
+    const back = resolve(tokens, tokens[bg] ?? "", white);
+    const front = resolve(tokens, tokens[fg] ?? "", back);
+    expect(ratio(front, back)).toBeGreaterThanOrEqual(which === 0 ? lightMin : darkMin);
+  });
+});
+
 describe("tokens.css", () => {
-  it("has no gradients or glow", () => {
+  it("has gradients only in the named --gradient-* tokens, and no glow", () => {
     const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(code).not.toMatch(/gradient|shadow-glow/);
+    const rest = code
+      .split("\n")
+      .filter((line) => !/^\s*--gradient-[\w-]+:/.test(line))
+      .join("\n");
+    expect(rest).not.toMatch(/gradient|shadow-glow/);
   });
 
   it("defines every token in both themes' shared set", () => {

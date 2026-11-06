@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { createQueryClient } from "@/api/queryClient";
@@ -105,14 +105,10 @@ describe("Shop logo", () => {
 });
 
 describe("Logo in the shell and on the sign-in page", () => {
-  it("shows the logo in the sidebar, and the initials if it will not load", async () => {
+  it("keeps the sidebar for the product: the company's logo is not shown there", async () => {
     mockApi({ ...session(COUNTER), "GET /tenant": () => ({ body: WITH_LOGO }) });
     renderAt("/");
-    await waitFor(() => expect(logoImage()).not.toBeNull());
-    expect(logoImage()).toHaveAttribute("alt", "");
-    expect(screen.queryByText("AS")).toBeNull();
-    fireEvent.error(must(logoImage()));
-    expect(await screen.findByText("AS")).toBeVisible();
+    expect(await screen.findByText("Buildora")).toBeVisible();
     expect(logoImage()).toBeNull();
   });
 

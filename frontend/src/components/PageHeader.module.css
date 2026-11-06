@@ -1,9 +1,17 @@
 .header {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
+  min-height: 120px;
+}
+
+.text,
+.actions {
+  position: relative;
+  z-index: 1;
 }
 
 .text {
@@ -24,7 +32,7 @@
 .title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
   font-weight: 800;
   letter-spacing: var(--tracking-tight);
   line-height: 1.15;

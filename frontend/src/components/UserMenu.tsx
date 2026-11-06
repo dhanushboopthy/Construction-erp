@@ -13,7 +13,16 @@ import { usePopover } from "./usePopover";
 export const ROLE_LABEL = { owner: "Owner", counter: "Counter", accountant: "Accountant" } as const;
 
 /** Avatar, name and role in the top bar; the chevron opens the theme switch and Sign out. */
-export function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+export function UserMenu({
+  user,
+  onSignOut,
+  companyName,
+}: {
+  user: User;
+  onSignOut: () => void;
+  /** The company the user is signed in to; the sidebar shows the product, so it is said here. */
+  companyName?: string | undefined;
+}) {
   const menu = usePopover();
   const [theme, setState] = useState<Theme>(currentTheme);
   const next: Theme = theme === "dark" ? "light" : "dark";
@@ -45,6 +54,7 @@ export function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => voi
             <span>
               {ROLE_LABEL[user.role]} · {user.username}
             </span>
+            {companyName ? <span>{companyName}</span> : null}
           </p>
           <button
             type="button"

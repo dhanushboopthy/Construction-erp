@@ -8,6 +8,8 @@ export interface ModuleLink {
   roles: Role[];
   milestone?: number;
   purpose: string;
+  /** What the sidebar says, when it differs from the screen's own title (Buildora look). */
+  navLabel?: string;
 }
 
 const ALL: Role[] = ["owner", "counter", "accountant"];
@@ -16,6 +18,7 @@ export const MODULES: ModuleLink[] = [
   {
     path: "/",
     label: "Today",
+    navLabel: "Dashboard",
     shortcut: "1",
     roles: ALL,
     purpose: "Stock, dues and today's sales at a glance.",
@@ -23,6 +26,7 @@ export const MODULES: ModuleLink[] = [
   {
     path: "/sales",
     label: "Sales bills",
+    navLabel: "Sales Bills",
     shortcut: "2",
     roles: ALL,
     milestone: 6,
@@ -39,6 +43,7 @@ export const MODULES: ModuleLink[] = [
   {
     path: "/stock",
     label: "Stock",
+    navLabel: "Stock / Inventory",
     shortcut: "4",
     roles: ALL,
     milestone: 4,
@@ -47,6 +52,7 @@ export const MODULES: ModuleLink[] = [
   {
     path: "/parties",
     label: "Customers and suppliers",
+    navLabel: "Customers & Suppliers",
     shortcut: "5",
     roles: ALL,
     milestone: 2,
@@ -71,6 +77,7 @@ export const MODULES: ModuleLink[] = [
   {
     path: "/cash",
     label: "Cash book",
+    navLabel: "Cash Book",
     shortcut: "c",
     roles: ALL,
     purpose: "Expenses, cash taken to the bank, and the owner's money in and out.",
@@ -78,6 +85,7 @@ export const MODULES: ModuleLink[] = [
   {
     path: "/rates",
     label: "Daily rates",
+    navLabel: "Daily Rates",
     shortcut: "7",
     roles: ["owner"],
     milestone: 5,
@@ -102,6 +110,7 @@ export const MODULES: ModuleLink[] = [
   {
     path: "/metrics",
     label: "Metrics explained",
+    navLabel: "Metrics Explained",
     shortcut: "m",
     roles: ["owner"],
     purpose: "What every figure means, how it is worked out, and an example.",

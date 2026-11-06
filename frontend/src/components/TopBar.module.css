@@ -1,14 +1,12 @@
+/* Floats on the canvas over the page header's art (Buildora look): no bar of its own. */
 .topbar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 30;
   display: flex;
   align-items: center;
   gap: var(--space-5);
   min-height: var(--topbar-height);
   padding: var(--space-3) var(--space-6);
-  background: var(--color-bar);
-  backdrop-filter: saturate(160%) blur(16px);
 }
 
 .tools {

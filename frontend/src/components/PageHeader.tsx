@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { HeaderArt } from "./BuildoraArt";
 import styles from "./PageHeader.module.css";
 
 /** The top of a screen: a small eyebrow (shop or section), the title, what the screen is for,
@@ -20,6 +21,7 @@ export function PageHeader({
 }) {
   return (
     <header className={styles.header}>
+      <HeaderArt />
       <div className={styles.text}>
         {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
         <h1 id={titleId} className={styles.title}>

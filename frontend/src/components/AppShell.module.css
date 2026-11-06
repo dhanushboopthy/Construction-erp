@@ -25,40 +25,6 @@
   padding: var(--space-1) var(--space-2) var(--space-5);
 }
 
-.appIcon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--avatar-md);
-  height: var(--avatar-md);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-bright);
-  color: var(--color-on-accent-bright);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  overflow: hidden;
-}
-
-.brandText {
-  display: grid;
-  min-width: 0;
-}
-
-.brandName {
-  overflow: hidden;
-  font-size: var(--text-md);
-  font-weight: 800;
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.brandSub {
-  color: var(--color-on-sidebar-muted);
-  font-size: var(--text-xs);
-}
-
 .navArea {
   display: flex;
   flex: 1;
@@ -120,21 +86,15 @@
   min-width: 0;
 }
 
+/* The current screen: a filled orange pill (Buildora look; the documented orange exception, D5). */
 .nav a.active {
-  background: var(--color-sidebar-active);
-  color: var(--color-on-sidebar);
+  background: var(--gradient-accent);
+  color: var(--color-on-brand-orange);
+  font-weight: 700;
 }
 
-/* The orange marker on the sidebar's left edge. */
-.nav a.active::before {
-  content: "";
-  position: absolute;
-  top: var(--space-2);
-  bottom: var(--space-2);
-  left: calc(-1 * var(--space-4));
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--color-accent-bright);
+.nav a.active .kbd {
+  color: inherit;
 }
 
 .kbd {
@@ -175,12 +135,31 @@
   white-space: nowrap;
 }
 
+/* Foot: line art over an orange wave, then the product tagline with a short orange underline. */
+.foot {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-3) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+}
+
 .tagline {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-3) var(--space-2) 0;
-  border-top: 1px solid var(--color-sidebar-line);
-  color: var(--color-on-sidebar-muted);
-  font-size: var(--text-xs);
+  position: relative;
+  margin: 0;
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  color: var(--color-on-sidebar);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tagline::after {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 3px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-bright);
 }
 
 /* ------------------------------------------------------------ main */
@@ -217,9 +196,8 @@
   .brand {
     padding-inline: 0;
   }
-  .brandText,
   .kbd,
-  .tagline {
+  .foot {
     display: none;
   }
   .navArea {
@@ -238,9 +216,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .nav a.active::before {
-    left: 0;
   }
   .badge {
     position: absolute;
@@ -270,7 +245,7 @@
   }
   .brand,
   .kbd,
-  .tagline {
+  .foot {
     display: none;
   }
   .navArea {
@@ -301,13 +276,6 @@
     height: auto;
     overflow: visible;
     clip-path: none;
-  }
-  .nav a.active {
-    background: var(--color-accent-bright);
-    color: var(--color-on-accent-bright);
-  }
-  .nav a.active::before {
-    display: none;
   }
   .badge {
     position: static;

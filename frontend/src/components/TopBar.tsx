@@ -14,6 +14,7 @@ import { usePopover, type Popover } from "./usePopover";
 
 interface Props {
   user: User;
+  companyName?: string | undefined;
   where: string;
   onSignOut: () => void;
   /** The alerts panel is opened from here and from the sidebar, so the shell owns its state. */
@@ -21,7 +22,7 @@ interface Props {
   alertsMenu: Popover;
 }
 
-export function TopBar({ user, where, onSignOut, alerts, alertsMenu }: Props) {
+export function TopBar({ user, companyName, where, onSignOut, alerts, alertsMenu }: Props) {
   return (
     <header className={styles.topbar}>
       <CommandSearch role={user.role} />
@@ -34,7 +35,7 @@ export function TopBar({ user, where, onSignOut, alerts, alertsMenu }: Props) {
         <AlertsBell alerts={alerts} menu={alertsMenu} />
         <QuickActions role={user.role} />
         <span className={styles.divider} aria-hidden="true" />
-        <UserMenu user={user} onSignOut={onSignOut} />
+        <UserMenu user={user} companyName={companyName} onSignOut={onSignOut} />
       </div>
     </header>
   );

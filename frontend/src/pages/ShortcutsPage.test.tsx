@@ -87,9 +87,9 @@ describe("Keyboard shortcuts page", () => {
     expect(window.location.pathname).toBe("/sales");
     await user.keyboard("{Alt>}2{/Alt}");
     expect(window.location.pathname).toBe("/sales");
-    expect(screen.getByRole("link", { name: /Sales bills/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Sales Bills/ })).toHaveAttribute(
       "title",
-      "Sales bills (Alt Shift S)",
+      "Sales Bills (Alt Shift S)",
     );
   });
 

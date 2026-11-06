@@ -114,30 +114,48 @@ describe("Sidebar modules", () => {
   });
 });
 
-describe("Business name", () => {
-  it("comes from the API, with its initials in the tile and the tagline at the foot", async () => {
+describe("Brand and business name", () => {
+  it("shows the Buildora lockup and its tagline in the sidebar, not the company", async () => {
     shell(OWNER);
     renderAt();
+    const nav = await screen.findByRole("navigation", { name: "Modules" });
+    const aside = nav.closest("aside") as HTMLElement;
+    expect(within(aside).getByText("Buildora")).toBeVisible();
+    expect(within(aside).getByText("Construction ERP")).toBeVisible();
+    expect(within(aside).getByText(/Build Smarter\./)).toBeVisible();
+    expect(within(aside).queryByText("Anand Steels")).toBeNull();
+  });
+
+  it("says the company's name, from the API, in the account menu", async () => {
+    const user = userEvent.setup();
+    shell(OWNER);
+    renderAt();
+    await user.click(await screen.findByRole("button", { name: /Account menu/ }));
     expect(await screen.findByText("Anand Steels")).toBeVisible();
-    expect(screen.getByText("AS")).toBeVisible();
-    expect(screen.getByText("Bill fast. Close on time.")).toBeVisible();
   });
 
   it("follows the API: another business shows its own name and nothing fixed", async () => {
-    shell(COUNTER, { tenant: { name: "Sri Lakshmi Hardware", tagline: "Steel for every site" } });
+    const user = userEvent.setup();
+    shell(COUNTER, { tenant: { name: "Sri Lakshmi Hardware", tagline: "x" } });
     renderAt();
+    await user.click(await screen.findByRole("button", { name: /Account menu/ }));
     expect(await screen.findByText("Sri Lakshmi Hardware")).toBeVisible();
-    expect(screen.getByText("Steel for every site")).toBeVisible();
     expect(screen.queryByText(/BuildTrack/)).toBeNull();
     expect(screen.queryByText("Anand Steels")).toBeNull();
   });
 
-  it("falls back to the product name when the API cannot say", async () => {
+  it("works when the API cannot say the company's name", async () => {
     mockApi({ ...session(OWNER), "GET /stock": () => ({ body: [] }) });
     renderAt();
     const nav = await screen.findByRole("navigation", { name: "Modules" });
     expect(nav).toBeVisible();
     expect(screen.getAllByText("Construction ERP").length).toBeGreaterThan(0);
+  });
+
+  it("names the Dashboard in the sidebar for the Today screen", async () => {
+    shell(OWNER);
+    renderAt("/");
+    expect(await screen.findByRole("link", { name: /Dashboard/ })).toHaveAttribute("href", "/");
   });
 });
 

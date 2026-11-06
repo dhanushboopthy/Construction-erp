@@ -8294,6 +8294,9 @@ export interface components {
             /** Grand Total */
             grand_total: string;
             status: components["schemas"]["InvoiceStatus"];
+            /** Amount Due */
+            amount_due: string;
+            payment_status: components["schemas"]["PaymentStatus"];
             /** Cancelled By */
             cancelled_by?: string | null;
         };
@@ -10003,6 +10006,11 @@ export interface components {
          * @enum {string}
          */
         PaymentMode: "cash" | "upi" | "bank";
+        /**
+         * PaymentStatus
+         * @enum {string}
+         */
+        PaymentStatus: "paid" | "partial" | "unpaid";
         /** PaymentPage */
         PaymentPage: {
             /** Items */
@@ -30465,6 +30473,7 @@ export interface operations {
                 q?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
+                payment_status?: components["schemas"]["PaymentStatus"] | null;
                 limit?: number;
                 offset?: number;
             };

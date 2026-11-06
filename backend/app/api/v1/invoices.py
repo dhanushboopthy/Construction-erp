@@ -5,6 +5,7 @@ from fastapi import APIRouter, Header, Query, Response, status
 
 from app.api.deps import CurrentPrincipal, DbSession, OwnerOnly, OwnerOrCounter
 from app.core.errors import NotFoundError
+from app.domain.ledger import PaymentStatus
 from app.models.enums import Role
 from app.schemas.common import Page
 from app.schemas.returns import CreditNoteOut
@@ -68,11 +69,12 @@ def list_invoices(
     q: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    payment_status: PaymentStatus | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[InvoiceSummary]:
     scope = principal.location_ids if principal.role is Role.COUNTER else None
-    rows, total = sales_service.list_invoices(
+    rows, total, open_by_ref = sales_service.list_invoices(
         db,
         location_ids=scope,
         party_id=party_id,
@@ -81,9 +83,13 @@ def list_invoices(
         date_to=date_to,
         limit=limit,
         offset=offset,
+        payment_status=payment_status,
     )
     return Page[InvoiceSummary](
-        items=[sales_service.summary(db, r) for r in rows], total=total, limit=limit, offset=offset
+        items=[sales_service.summary(db, r, open_by_ref) for r in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 

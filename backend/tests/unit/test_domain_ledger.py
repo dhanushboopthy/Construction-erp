@@ -15,6 +15,38 @@ def e(day: str, debit: str = "0", credit: str = "0", ref: str = "") -> LedgerEnt
     return LedgerEntry(date.fromisoformat(day), D(debit), D(credit), ref)
 
 
+class TestPaymentStatus:
+    """A bill's payment status from what is still open on it (Buildora B7)."""
+
+    def test_nothing_open_is_paid(self):
+        assert ledger.payment_status(D("1000.00"), D("0.00")) is ledger.PaymentStatus.PAID
+
+    def test_all_open_is_unpaid(self):
+        assert ledger.payment_status(D("1000.00"), D("1000.00")) is ledger.PaymentStatus.UNPAID
+
+    def test_some_open_is_partial(self):
+        assert ledger.payment_status(D("1000.00"), D("0.01")) is ledger.PaymentStatus.PARTIAL
+        assert ledger.payment_status(D("1000.00"), D("999.99")) is ledger.PaymentStatus.PARTIAL
+
+    def test_more_open_than_the_total_cannot_happen_but_reads_unpaid(self):
+        assert ledger.payment_status(D("1000.00"), D("1200.00")) is ledger.PaymentStatus.UNPAID
+
+    def test_a_nil_bill_is_paid(self):
+        assert ledger.payment_status(D("0.00"), D("0.00")) is ledger.PaymentStatus.PAID
+
+    def test_open_amount_comes_from_the_bill_in_the_oldest_first_replay(self):
+        entries = [
+            e("2026-08-01", debit="1000", ref="B1"),
+            e("2026-08-02", debit="500", ref="B2"),
+            e("2026-08-03", credit="1200"),
+        ]
+        due = {i.ref: i.remaining for i in ledger.open_items(entries, Account.RECEIVABLE).items}
+        assert "B1" not in due  # cleared in full
+        assert due["B2"] == D("300.00")
+        assert ledger.payment_status(D("1000"), due.get("B1", D("0"))) is ledger.PaymentStatus.PAID
+        assert ledger.payment_status(D("500"), due["B2"]) is ledger.PaymentStatus.PARTIAL
+
+
 class TestBalance:
     def test_receivable_is_debits_less_credits(self):
         entries = [e("2026-08-01", debit="10000"), e("2026-09-10", credit="4000")]

@@ -1,3 +1,4 @@
+import { Ellipsis, Eye, FileText, Plus, Printer } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -9,12 +10,20 @@ import type { InvoiceOwner, InvoiceSummary } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { Attachments } from "@/components/Attachments";
 import { Button } from "@/components/Button";
-import { DataTable, type Column } from "@/components/DataTable";
+import {
+  DataTable,
+  DateCell,
+  PrimaryCell,
+  RowIconButton,
+  TileCell,
+  type Column,
+} from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
+import { Pager } from "@/components/Pager";
 import { StatusPill } from "@/components/StatusPill";
 import { TableToolbar } from "@/components/TableToolbar";
 import styles from "@/components/Ledger.module.css";
-import { useShortcut } from "@/shortcuts/ShortcutsContext";
+import { useComboFor, useShortcut } from "@/shortcuts/ShortcutsContext";
 import { useTableFilters } from "@/hooks/useTableFilters";
 import { formatMoney, plural, trimDecimal } from "@/lib/format";
 
@@ -25,14 +34,31 @@ import { InvoiceReturn } from "./InvoiceReturn";
 
 const isOwnerInvoice = (i: InvoiceFull): i is InvoiceOwner => "profit" in i;
 
+const PAGE_SIZE = 25;
+type PaymentStatus = "paid" | "partial" | "unpaid";
+const PAYMENT_STATUSES: PaymentStatus[] = ["paid", "partial", "unpaid"];
+
 export function SalesPage() {
   const { user } = useAuth();
+  // The user's own key for a new bill (they can change it), else the default.
+  const newKey = useComboFor("new") ?? "Alt+N";
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const openId = params.get("open") ? Number(params.get("open")) : null;
   const filters = useTableFilters();
   const q = filters.q;
-  const list = useInvoices(q);
+  // Paid, partial and unpaid are worked out by the server, so the page is cut there. E-way
+  // pending and cancelled are found among up to 200 bills here, and cut into pages locally.
+  const byPayment = PAYMENT_STATUSES.includes(filters.status as PaymentStatus);
+  const byLocal = filters.status === "eway_pending" || filters.status === "cancelled";
+  const page = Math.max(1, Number(filters.get("page")) || 1);
+  const list = useInvoices(q, {
+    paymentStatus: byPayment ? (filters.status as PaymentStatus) : undefined,
+    from: filters.from || undefined,
+    to: filters.to || undefined,
+    limit: byLocal ? 200 : PAGE_SIZE,
+    offset: byLocal ? 0 : (page - 1) * PAGE_SIZE,
+  });
   const detail = useInvoice(openId);
   const pending = usePendingEway();
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -48,33 +74,54 @@ export function SalesPage() {
     });
   const waiting = new Set((pending.data ?? []).map((p) => p.invoice_id));
   const columns: Column<InvoiceSummary>[] = [
-    { id: "number", header: "Number", cell: (r) => r.number },
-    { id: "date", header: "Date", cell: (r) => r.invoice_date },
-    { id: "customer", header: "Customer", cell: (r) => r.party_name },
     {
-      id: "type",
-      header: "Type",
-      cell: (r) => `${r.supply_type}${r.cancelled_by ? " · Cancelled" : ""}`,
+      id: "number",
+      header: "Bill No.",
+      cell: (r) => <TileCell icon={FileText}>{r.number}</TileCell>,
     },
-    { id: "total", header: "Total (₹)", numeric: true, cell: (r) => formatMoney(r.grand_total) },
+    {
+      id: "customer",
+      header: "Customer",
+      cell: (r) => (
+        <PrimaryCell name={r.party_name} sub={`${r.location_code} · ${r.supply_type}`} />
+      ),
+    },
+    { id: "date", header: "Bill Date", cell: (r) => <DateCell iso={r.invoice_date} /> },
+    {
+      id: "total",
+      header: "Amount",
+      numeric: true,
+      cell: (r) => <strong>₹{formatMoney(r.grand_total)}</strong>,
+    },
     {
       id: "status",
-      header: "Status",
-      cell: (r) =>
-        r.cancelled_by ? (
-          <StatusPill tone="neutral" label="Cancelled" />
-        ) : waiting.has(r.id) ? (
-          <StatusPill tone="warn" label="E-way bill pending" />
-        ) : (
-          <StatusPill tone="good" label="Posted" />
-        ),
+      header: "Payment Status",
+      cell: (r) => (
+        <span className={styles.pills}>
+          {r.cancelled_by ? (
+            <StatusPill tone="neutral" label="Cancelled" />
+          ) : r.payment_status === "paid" ? (
+            <StatusPill tone="good" label="Paid" />
+          ) : r.payment_status === "partial" ? (
+            <StatusPill tone="warn" label="Partial" />
+          ) : r.payment_status === "unpaid" ? (
+            <StatusPill tone="critical" label="Unpaid" />
+          ) : (
+            <StatusPill tone="good" label="Posted" />
+          )}
+          {!r.cancelled_by && waiting.has(r.id) ? (
+            <StatusPill tone="warn" label="E-way bill pending" />
+          ) : null}
+        </span>
+      ),
     },
   ];
   const statusOf = (r: InvoiceSummary) =>
     r.cancelled_by ? "cancelled" : waiting.has(r.id) ? "eway_pending" : "posted";
-  const rows = (list.data?.items ?? []).filter(
-    (r) => !filters.status || statusOf(r) === filters.status,
-  );
+  const items = list.data?.items ?? [];
+  const matching = byLocal ? items.filter((r) => statusOf(r) === filters.status) : items;
+  const rows = byLocal ? matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : matching;
+  const total = byLocal ? matching.length : (list.data?.total ?? 0);
 
   async function print(id: number, copy: string) {
     setPdfError(null);
@@ -90,21 +137,21 @@ export function SalesPage() {
     <section aria-labelledby="sales-title" className={styles.page}>
       <PageHeader
         eyebrow="Sales"
-        title="Sales bills"
+        title="Sales Bills"
         titleId="sales-title"
-        subtitle="GST invoices, newest first. Alt+N new bill"
+        subtitle={`GST invoices, newest first.${canBill ? ` ${newKey} new bill.` : ""}`}
         actions={
           <>
             <Button variant="secondary" onClick={() => void navigate("/sales/quotes")}>
-              Quotations and proforma
+              <FileText size={18} aria-hidden="true" /> Quotations &amp; Proforma
             </Button>
             {canBill ? (
               <Button
                 variant="primary"
                 onClick={() => void navigate("/sales/new")}
-                aria-keyshortcuts="Alt+N"
+                aria-keyshortcuts={newKey}
               >
-                New bill
+                <Plus size={18} aria-hidden="true" /> New Bill
               </Button>
             ) : null}
           </>
@@ -132,10 +179,13 @@ export function SalesPage() {
         filters={filters}
         searchPlaceholder="Bill number or customer"
         statusOptions={[
+          { value: "paid", label: "Paid" },
+          { value: "partial", label: "Partial" },
+          { value: "unpaid", label: "Unpaid" },
           { value: "eway_pending", label: "E-way bill pending" },
-          { value: "posted", label: "Posted" },
           { value: "cancelled", label: "Cancelled" },
         ]}
+        dateRange
       />
       <div className={styles.split}>
         <DataTable
@@ -149,13 +199,38 @@ export function SalesPage() {
           error={list.isError ? "Bills could not be loaded." : null}
           onRetry={() => void list.refetch()}
           empty={
-            q || filters.status
+            q || filters.status || filters.from || filters.to
               ? "No bills match."
               : canBill
-                ? "No bills yet. Press Alt+N to make the first one."
+                ? `No bills yet. Press ${newKey} to make the first one.`
                 : "No bills yet."
           }
-          footer={list.isSuccess ? plural(list.data.total, "bill") : undefined}
+          rowActions={(r) => (
+            <>
+              <RowIconButton label={`View ${r.number}`} icon={Eye} onClick={() => setOpen(r.id)} />
+              <RowIconButton
+                label={`Print ${r.number}`}
+                icon={Printer}
+                onClick={() => void print(r.id, "original")}
+              />
+              <RowIconButton
+                label={`More actions for ${r.number}`}
+                icon={Ellipsis}
+                onClick={() => setOpen(r.id)}
+              />
+            </>
+          )}
+          footer={
+            list.isSuccess ? (
+              <Pager
+                page={page}
+                size={PAGE_SIZE}
+                total={total}
+                noun="bills"
+                onPage={(n) => filters.set("page", n > 1 ? String(n) : "")}
+              />
+            ) : undefined
+          }
         />
         {inv ? (
           <aside

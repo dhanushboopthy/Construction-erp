@@ -745,7 +745,12 @@ def list_invoices(
     date_to: date | None,
     limit: int,
     offset: int,
-) -> tuple[list[SalesInvoice], int]:
+    payment_status: ledger_rules.PaymentStatus | None = None,
+) -> tuple[list[SalesInvoice], int, dict[str, Decimal]]:
+    """One page of bills, how many match, and what is still open per bill number.
+
+    Paid, partial and unpaid come from the party ledger, not from a column, so filtering on them
+    reads every matching bill first and pages afterwards."""
     filters = [SalesInvoice.tenant_id == current_tenant_id(db)]
     if location_ids is not None:
         filters.append(SalesInvoice.location_id.in_(location_ids))
@@ -760,21 +765,65 @@ def list_invoices(
         filters.append(SalesInvoice.invoice_date >= date_from)
     if date_to:
         filters.append(SalesInvoice.invoice_date <= date_to)
+    newest_first = (SalesInvoice.invoice_date.desc(), SalesInvoice.id.desc())
+    if payment_status is not None:
+        every = list(
+            db.execute(select(SalesInvoice).where(*filters).order_by(*newest_first)).scalars()
+        )
+        open_by_ref = open_amounts(db, {r.party_id for r in every})
+        kept = [
+            r
+            for r in every
+            if ledger_rules.payment_status(r.grand_total, open_by_ref.get(r.number, ZERO))
+            is payment_status
+        ]
+        return kept[offset : offset + limit], len(kept), open_by_ref
     total = db.execute(select(func.count()).select_from(SalesInvoice).where(*filters)).scalar_one()
+    rows = list(
+        db.execute(
+            select(SalesInvoice).where(*filters).order_by(*newest_first).limit(limit).offset(offset)
+        ).scalars()
+    )
+    return rows, total, open_amounts(db, {r.party_id for r in rows})
+
+
+def open_amounts(db: Session, party_ids: set[int]) -> dict[str, Decimal]:
+    """What is still open on each bill, by bill number: payments replayed oldest-first, or aimed
+    at a bill, exactly as the ledger does. A bill that is not in the result is paid in full."""
+    if not party_ids:
+        return {}
     rows = db.execute(
-        select(SalesInvoice)
-        .where(*filters)
-        .order_by(SalesInvoice.invoice_date.desc(), SalesInvoice.id.desc())
-        .limit(limit)
-        .offset(offset)
+        select(PartyLedger)
+        .where(
+            PartyLedger.tenant_id == current_tenant_id(db),
+            PartyLedger.account == LedgerAccount.RECEIVABLE,
+            PartyLedger.party_id.in_(party_ids),
+        )
+        .order_by(PartyLedger.entry_date, PartyLedger.id)
     ).scalars()
-    return list(rows), total
+    by_party: dict[int, list[LedgerEntry]] = {}
+    for r in rows:
+        by_party.setdefault(r.party_id, []).append(
+            LedgerEntry(r.entry_date, r.debit, r.credit, r.doc_no or "", r.applies_to)
+        )
+    out: dict[str, Decimal] = {}
+    for entries in by_party.values():
+        for item in ledger_rules.open_items(entries, Account.RECEIVABLE).items:
+            out[item.ref] = item.remaining
+    return out
 
 
-def summary(db: Session, inv: SalesInvoice) -> InvoiceSummary:
+def summary(
+    db: Session, inv: SalesInvoice, open_by_ref: dict[str, Decimal] | None = None
+) -> InvoiceSummary:
     loc = db.get(Location, inv.location_id)
     cancelled = returns_service.cancelling_note(db, inv.id)
+    if open_by_ref is None:
+        open_by_ref = open_amounts(db, {inv.party_id})
+    amount_due = money(open_by_ref.get(inv.number, ZERO))
     return InvoiceSummary(
+        amount_due=amount_due,
+        payment_status=ledger_rules.payment_status(inv.grand_total, amount_due),
         id=inv.id,
         number=inv.number,
         invoice_date=inv.invoice_date,

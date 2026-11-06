@@ -26,6 +26,8 @@ export function useTableFilters(): TableFilters {
           const next = new URLSearchParams(prev);
           if (value) next.set(key, value);
           else next.delete(key);
+          // A new search or filter starts again from the first page.
+          if (key !== "page") next.delete("page");
           return next;
         },
         { replace: true },

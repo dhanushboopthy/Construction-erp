@@ -392,7 +392,9 @@ describe("Billing", () => {
     expect(calls.find((c) => c.path === "/invoices/7/cancel")?.body).toEqual({
       reason: "Wrong customer",
     });
-    expect(await screen.findByText(/B2C · Cancelled/)).toBeVisible();
+    // The list row now carries a "Cancelled" pill (the old "B2C · Cancelled" type text is gone).
+    const table = await screen.findByRole("table", { name: "Sales bills" });
+    expect(within(table).getByText("Cancelled")).toBeVisible();
   });
 
   it("does not offer counter staff a way to cancel a bill", async () => {

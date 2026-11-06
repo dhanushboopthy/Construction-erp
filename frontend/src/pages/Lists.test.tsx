@@ -80,13 +80,17 @@ describe("Every list keeps its filters in the URL", () => {
     });
     renderAt("/sales");
     const table = await screen.findByRole("table", { name: "Sales bills" });
-    expect(within(table).getAllByRole("button")).toHaveLength(2);
+    // Each row has one open button named by its bill number (and icon buttons for view/print).
+    const current = () => screen.getByRole("table", { name: "Sales bills" });
+    const rowButtons = () => within(current()).getAllByRole("button", { name: /^INV\/\d+$/ });
+    expect(within(table).getAllByRole("button", { name: /^INV\/\d+$/ })).toHaveLength(2);
 
+    // The e-way filter is cut locally from a larger fetch, so the table redraws once it arrives.
     await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "eway_pending");
-    expect(within(table).getAllByRole("button")).toHaveLength(1);
-    expect(within(table).getByText("E-way bill pending")).toBeVisible();
+    await waitFor(() => expect(rowButtons()).toHaveLength(1));
+    expect(within(current()).getByText("E-way bill pending")).toBeVisible();
 
-    await user.click(within(table).getByRole("button", { name: "INV/2" }));
+    await user.click(within(current()).getByRole("button", { name: "INV/2" }));
     expect(window.location.search).toContain("status=eway_pending");
     expect(window.location.search).toContain("open=2");
   });

@@ -513,6 +513,13 @@ fieldset.choices legend {
   padding: var(--space-4);
 }
 
+/* Payment status and the e-way tag side by side in a list row. */
+.pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
 .callout {
   margin: 0;
   padding: var(--space-3) var(--space-4);

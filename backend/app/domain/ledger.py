@@ -109,6 +109,23 @@ def open_items(entries: list[LedgerEntry], account: Account) -> OpenItems:
     return OpenItems(items=queue, advance=money(advance))
 
 
+class PaymentStatus(StrEnum):
+    PAID = "paid"
+    PARTIAL = "partial"
+    UNPAID = "unpaid"
+
+
+def payment_status(total: Decimal, still_open: Decimal) -> PaymentStatus:
+    """Where a bill stands: nothing open is paid, all of it open is unpaid, else partial.
+
+    `still_open` is the bill's `remaining` from `open_items` (zero when it is not in the queue)."""
+    if still_open <= ZERO:
+        return PaymentStatus.PAID
+    if still_open >= total:
+        return PaymentStatus.UNPAID
+    return PaymentStatus.PARTIAL
+
+
 def aging(result: OpenItems, today: date) -> Aging:
     """Unpaid amounts by days since the bill: 0-30, 31-60 and over 60."""
     buckets = [ZERO, ZERO, ZERO]

@@ -583,6 +583,63 @@ def test_list_filters_and_pdf(client, world):
     assert client.get(f"/api/v1/invoices/{first['id']}/pdf", headers=counter).status_code == 200
 
 
+def test_bills_say_paid_partial_or_unpaid_and_the_list_filters_on_it(client, world):
+    owner = world["owner"]
+    first = post(client, world, body(world, [line(world, "cement", "2")])).json()
+    second = post(client, world, body(world, [line(world, "cement", "3")])).json()
+    # Cement is 28 % GST: the bills are 2 and 3 bags, so a receipt of the first bill in full and
+    # a part of the second clears the oldest bill and leaves the second partly open.
+    part = "100.00"
+    receipt = client.post(
+        "/api/v1/payments",
+        headers=owner,
+        json={
+            "direction": "received",
+            "party_id": world["ravi"]["id"],
+            "location_id": world["loc"]["S1"],
+            "amount": str(first["grand_total"]),
+            "mode": "cash",
+            "payment_date": day(0),
+        },
+    )
+    assert receipt.status_code == 201, receipt.text
+    client.post(
+        "/api/v1/payments",
+        headers=owner,
+        json={
+            "direction": "received",
+            "party_id": world["ravi"]["id"],
+            "location_id": world["loc"]["S1"],
+            "amount": part,
+            "mode": "cash",
+            "payment_date": day(0),
+        },
+    )
+    third = post(client, world, body(world, [line(world, "cement", "1")], party="walkin")).json()
+
+    rows = {r["number"]: r for r in client.get("/api/v1/invoices", headers=owner).json()["items"]}
+    assert rows[first["number"]]["payment_status"] == "paid"
+    assert rows[first["number"]]["amount_due"] == "0.00"
+    assert rows[second["number"]]["payment_status"] == "partial"
+    assert rows[second["number"]]["amount_due"] != "0.00"
+    assert rows[third["number"]]["payment_status"] in {"paid", "unpaid"}
+
+    paid = client.get("/api/v1/invoices?payment_status=paid", headers=owner).json()
+    assert first["number"] in [i["number"] for i in paid["items"]]
+    assert second["number"] not in [i["number"] for i in paid["items"]]
+    partial = client.get("/api/v1/invoices?payment_status=partial", headers=owner).json()
+    assert [i["number"] for i in partial["items"]] == [second["number"]]
+    assert partial["total"] == 1
+    # Paging works on the filtered list.
+    paged = client.get("/api/v1/invoices?payment_status=paid&limit=1&offset=0", headers=owner)
+    assert paged.json()["total"] == paid["total"] and len(paged.json()["items"]) == 1
+    # The same fields reach a counter user (a bill's status is not cost data).
+    counter = login(client, *COUNTER)
+    mine = client.get("/api/v1/invoices", headers=counter).json()["items"]
+    assert mine and all("payment_status" in i and "amount_due" in i for i in mine)
+    assert not any("profit" in i or "cost" in i for i in mine)
+
+
 def test_the_bill_prints_on_the_owners_layout(client, world, monkeypatch):
     """Tally-style A4: seller with PAN, consignee and buyer, the details grid, tax lines under
     the goods, the HSN summary and the tax in words; a quotation says what it is."""

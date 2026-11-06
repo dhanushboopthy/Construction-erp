@@ -1,7 +1,8 @@
-import { ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { moveRowFocus } from "@/hooks/useKeys";
+import { formatDayPadded } from "@/lib/format";
 
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
@@ -14,6 +15,45 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   /** Money and quantities: right aligned, tabular figures. */
   numeric?: boolean;
+}
+
+/** A square outlined icon button for `rowActions`. `label` must say which row: "Print BR-1". */
+export function RowIconButton({
+  label,
+  icon: Icon,
+  onClick,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className={styles.iconAction} aria-label={label} onClick={onClick}>
+      <Icon size={18} strokeWidth={2} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A first cell with a tinted icon tile, then the text. The icon is decorative. */
+export function TileCell({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <span className={styles.primary}>
+      <span className={styles.tile} aria-hidden="true">
+        <Icon size={20} strokeWidth={1.9} />
+      </span>
+      <span className={styles.name}>{children}</span>
+    </span>
+  );
+}
+
+/** A date with a calendar icon before it. */
+export function DateCell({ iso }: { iso: string }) {
+  return (
+    <span className={styles.dateCell}>
+      <CalendarDays size={16} aria-hidden="true" />
+      {formatDayPadded(iso)}
+    </span>
+  );
 }
 
 /** The two-line first cell: the name (or title) over a quieter line, with an optional avatar. */
@@ -55,6 +95,7 @@ export function DataTable<T>({
   onRetry,
   empty,
   footer,
+  rowActions,
 }: {
   /** Names the table for screen readers. */
   caption: string;
@@ -69,6 +110,11 @@ export function DataTable<T>({
   /** Shown when there are no rows. */
   empty: ReactNode;
   footer?: ReactNode;
+  /**
+   * Icon buttons at the end of each row (view, print, more). They replace the chevron; give each
+   * an accessible name that says which row it is for ("Print BR-000125").
+   */
+  rowActions?: (row: T) => ReactNode;
 }) {
   if (loading) {
     return (
@@ -108,7 +154,13 @@ export function DataTable<T>({
                 {c.header}
               </th>
             ))}
-            {onOpen ? <th scope="col" className={styles.chevronHead} aria-label="Open" /> : null}
+            {rowActions ? (
+              <th scope="col" className={styles.actionsHead}>
+                Actions
+              </th>
+            ) : onOpen ? (
+              <th scope="col" className={styles.chevronHead} aria-label="Open" />
+            ) : null}
           </tr>
         </thead>
         <tbody onKeyDown={moveRowFocus}>
@@ -143,7 +195,11 @@ export function DataTable<T>({
                     )}
                   </td>
                 ))}
-                {onOpen ? (
+                {rowActions ? (
+                  <td className={styles.actions} onClick={(e) => e.stopPropagation()}>
+                    <span className={styles.actionButtons}>{rowActions(row)}</span>
+                  </td>
+                ) : onOpen ? (
                   <td className={styles.chevron}>
                     <ChevronRight size={18} aria-hidden="true" />
                   </td>

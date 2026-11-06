@@ -15,11 +15,24 @@ import type {
 export type InvoiceFull = Invoice | InvoiceOwner;
 export type SalesInvoiceFull = InvoiceFull;
 
-export function useInvoices(q: string) {
-  const params = new URLSearchParams({ limit: "100" });
+export interface InvoiceListOptions {
+  /** Server-side: paid, partial or unpaid. */
+  paymentStatus?: "paid" | "partial" | "unpaid" | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
+}
+
+export function useInvoices(q: string, options: InvoiceListOptions = {}) {
+  const params = new URLSearchParams({ limit: String(options.limit ?? 100) });
+  if (options.offset) params.set("offset", String(options.offset));
   if (q) params.set("q", q);
+  if (options.paymentStatus) params.set("payment_status", options.paymentStatus);
+  if (options.from) params.set("date_from", options.from);
+  if (options.to) params.set("date_to", options.to);
   return useQuery({
-    queryKey: ["invoices", q],
+    queryKey: ["invoices", q, options],
     queryFn: () => api<Page<InvoiceSummary>>(`/invoices?${params.toString()}`),
   });
 }

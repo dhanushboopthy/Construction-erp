@@ -59,6 +59,17 @@ export function formatDay(iso: string | null | undefined): string {
   }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 }
 
+/** A date as in the Buildora lists, e.g. "09 Oct 2026" (the day always has two digits). */
+export function formatDayPadded(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+}
+
 const DECIMAL = /^\d+(\.\d{1,2})?$/;
 
 /** True when `value` is a non-negative amount with at most two decimals. */

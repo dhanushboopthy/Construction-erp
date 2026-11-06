@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import Field
 
 from app.domain.gst import SupplyKind
+from app.domain.ledger import PaymentStatus
 from app.domain.pricing import RateSource
 from app.models.enums import (
     ApprovalAction,
@@ -230,6 +231,9 @@ class InvoiceSummary(Schema):
     supply_type: SupplyType
     grand_total: Decimal
     status: InvoiceStatus
+    # What is still open on this bill after receipts and credit notes, and where that leaves it.
+    amount_due: Decimal
+    payment_status: PaymentStatus
     cancelled_by: str | None = None  # number of the credit note that cancelled the whole bill
 
 

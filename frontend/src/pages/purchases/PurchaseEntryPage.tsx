@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 import { ApiError } from "@/api/client";
 import { toFormError } from "@/api/errors";
 import { useItems } from "@/api/masters";
-import { previewPurchase, useCostComponents, useCreatePurchase } from "@/api/purchasing";
+import {
+  previewPurchase,
+  useCostComponents,
+  useCreatePurchase,
+  usePurchase,
+  useUpdatePurchase,
+} from "@/api/purchasing";
 import { useOrders } from "@/api/orders";
 import { useLocations } from "@/api/setup";
 import { useParties } from "@/api/masters";
-import type { PurchaseCreate, PurchasePreview } from "@/api/types";
+import type { PurchaseCreate, PurchaseOwner, PurchasePreview } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { ApprovalPrompt } from "@/components/ApprovalPrompt";
 import { Button } from "@/components/Button";
@@ -58,7 +64,53 @@ function todayISO(): string {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
+/** A saved purchase as the form's lines, for editing (owner only: it carries the rates). */
+function linesOf(purchase: PurchaseOwner): LineRow[] {
+  return purchase.lines.map((l) => ({
+    itemId: String(l.item_id),
+    unit: l.unit,
+    quantity: trimDecimal(l.quantity),
+    received:
+      trimDecimal(l.received_quantity) === trimDecimal(l.quantity)
+        ? ""
+        : trimDecimal(l.received_quantity),
+    weightNote: l.weight_note ?? "",
+    rate: trimDecimal(l.rate),
+    gst: trimDecimal(l.gst_rate),
+    mfgWeek: l.mfg_week ? String(l.mfg_week) : "",
+    mfgYear: l.mfg_year ? String(l.mfg_year) : "",
+    batchNo: l.batch_no ?? "",
+    charges: l.costs.map((c) => ({
+      componentId: c.component_id ? String(c.component_id) : "",
+      amount: trimDecimal(c.rate),
+      onBill: c.on_supplier_bill,
+    })),
+  }));
+}
+
+/** New purchase, or with a purchase id in the route, editing that purchase (owner only). */
 export function PurchaseEntryPage() {
+  const { purchaseId } = useParams();
+  const editId = purchaseId ? Number(purchaseId) : null;
+  const existing = usePurchase(editId);
+  const ready = editId === null || (existing.data && "supplier_payable" in existing.data);
+  if (editId !== null && existing.isError) {
+    return (
+      <p role="alert" className={styles.formError}>
+        This purchase could not be loaded.
+      </p>
+    );
+  }
+  if (!ready) return <p className={styles.sub}>Loading the purchase…</p>;
+  return (
+    <PurchaseForm
+      key={editId ?? "new"}
+      editing={editId !== null ? (existing.data as PurchaseOwner) : null}
+    />
+  );
+}
+
+function PurchaseForm({ editing }: { editing: PurchaseOwner | null }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const owner = user?.role === "owner";
@@ -67,21 +119,25 @@ export function PurchaseEntryPage() {
   const locations = useLocations();
   const components = useCostComponents();
   const create = useCreatePurchase();
+  const update = useUpdatePurchase();
+  const saving = create.isPending || update.isPending;
 
-  const [supplierId, setSupplierId] = useState("");
+  const [supplierId, setSupplierId] = useState(editing ? String(editing.supplier_id) : "");
   const [locationId, setLocationId] = useState(
-    user?.locations[0] ? String(user.locations[0].id) : "",
+    editing ? String(editing.location_id) : user?.locations[0] ? String(user.locations[0].id) : "",
   );
-  const [billNo, setBillNo] = useState("");
-  const [billDate, setBillDate] = useState(todayISO());
-  const [dueDate, setDueDate] = useState("");
-  const [mode, setMode] = useState<"stock" | "direct">("stock");
-  const [note, setNote] = useState("");
-  const [lines, setLines] = useState<LineRow[]>([emptyLine()]);
+  const [billNo, setBillNo] = useState(editing?.bill_no ?? "");
+  const [billDate, setBillDate] = useState(editing?.bill_date ?? todayISO());
+  const [dueDate, setDueDate] = useState(editing?.due_date ?? "");
+  const [mode, setMode] = useState<"stock" | "direct">(editing?.mode ?? "stock");
+  const [note, setNote] = useState(editing?.note ?? "");
+  const [lines, setLines] = useState<LineRow[]>(editing ? linesOf(editing) : [emptyLine()]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [focusLine, setFocusLine] = useState<number | null>(null);
-  const [orderId, setOrderId] = useState("");
+  const [orderId, setOrderId] = useState(
+    editing?.purchase_order_id ? String(editing.purchase_order_id) : "",
+  );
   const [needsOwner, setNeedsOwner] = useState<string | null>(null);
   const [preview, setPreview] = useState<PurchasePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -98,6 +154,11 @@ export function PurchaseEntryPage() {
   const orderList = (orders.data ?? []).filter(
     (o) => !locationId || String(o.location_id) === locationId,
   );
+  // The order a purchase being edited is against may no longer be open; keep it choosable.
+  const savedOrder =
+    editing?.purchase_order_id && !orderList.some((o) => o.id === editing.purchase_order_id)
+      ? { id: editing.purchase_order_id, number: editing.purchase_order_number ?? "" }
+      : null;
   const placeList = locations.data ?? [];
 
   function payload(): PurchaseCreate | null {
@@ -229,6 +290,14 @@ export function PurchaseEntryPage() {
     setServerError(null);
     if (Object.keys(found).length > 0 || !body) return;
     try {
+      if (editing) {
+        const saved = await update.mutateAsync({
+          id: editing.id,
+          body: { ...body, approval_ids: approvalIds },
+        });
+        void navigate("/purchases", { state: { edited: saved.number } });
+        return;
+      }
       const saved = await create.mutateAsync({ ...body, approval_ids: approvalIds });
       void navigate("/purchases", { state: { saved: saved.number } });
     } catch (err) {
@@ -257,9 +326,13 @@ export function PurchaseEntryPage() {
     <section aria-labelledby="entry-title" className={styles.page}>
       <PageHeader
         eyebrow="Purchases"
-        title="New purchase"
+        title={editing ? `Edit purchase ${editing.number}` : "New purchase"}
         titleId="entry-title"
-        subtitle="Enter in Rate adds a line · Ctrl+Enter saves · Tab moves"
+        subtitle={
+          editing
+            ? "Keeps its number. Stock and what we owe the supplier follow the change · Ctrl+Enter saves"
+            : "Enter in Rate adds a line · Ctrl+Enter saves · Tab moves"
+        }
       />
       <form
         onSubmit={(e) => void onSubmit(e)}
@@ -296,6 +369,7 @@ export function PurchaseEntryPage() {
                 hint="Optional. The bill is checked against the order and the goods received."
               >
                 <option value="">No order</option>
+                {savedOrder ? <option value={savedOrder.id}>{savedOrder.number}</option> : null}
                 {orderList.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.number} ({o.order_date})
@@ -308,6 +382,8 @@ export function PurchaseEntryPage() {
               value={locationId}
               onChange={(e) => setLocationId(e.target.value)}
               error={errors.location}
+              disabled={Boolean(editing)}
+              hint={editing ? "Fixed once saved. Delete and enter again to change it." : undefined}
             >
               <option value="">Choose a place</option>
               {placeList
@@ -565,8 +641,8 @@ export function PurchaseEntryPage() {
             </p>
           ) : null}
           <div className={styles.actions}>
-            <Button type="submit" variant="primary" disabled={create.isPending}>
-              {create.isPending ? "Saving…" : "Save purchase"}
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? "Saving…" : editing ? "Save changes" : "Save purchase"}
             </Button>
             <Button onClick={() => void navigate("/purchases")}>Cancel</Button>
           </div>

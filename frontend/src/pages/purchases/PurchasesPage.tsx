@@ -17,6 +17,7 @@ import { useTableFilters } from "@/hooks/useTableFilters";
 import { includesText } from "@/lib/filters";
 import { formatMoney, plural, trimDecimal } from "@/lib/format";
 
+import { PurchaseActions } from "./PurchaseActions";
 import { PurchaseReturn } from "./PurchaseReturn";
 
 const isOwnerRow = (row: PurchaseRow): row is PurchaseOwner => "supplier_payable" in row;
@@ -25,10 +26,18 @@ export function PurchasesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const location = useLocation();
-  const saved = (location.state as { saved?: string } | null)?.saved;
+  const state = location.state as { saved?: string; edited?: string } | null;
   const query = usePurchases();
   const alerts = useSchemes(true, user?.role !== "counter");
   const [openId, setOpenId] = useState<number | null>(null);
+  const [deleted, setDeleted] = useState<string | null>(null);
+  const done = deleted
+    ? `Purchase ${deleted} is deleted.`
+    : state?.edited
+      ? `Changes to ${state.edited} are saved.`
+      : state?.saved
+        ? `Saved as ${state.saved}.`
+        : null;
   useShortcut("new", () => void navigate("/purchases/new"));
   const filters = useTableFilters();
   const all = query.data?.items ?? [];
@@ -100,9 +109,9 @@ export function PurchasesPage() {
           .
         </p>
       ) : null}
-      {saved ? (
+      {done ? (
         <p role="status" className={styles.saved}>
-          Saved as {saved}.
+          {done}
         </p>
       ) : null}
       <TableToolbar
@@ -201,6 +210,16 @@ export function PurchasesPage() {
               canAdd={user?.role !== "accountant"}
             />
             {isOwnerRow(selected) ? <PurchaseReturn key={selected.id} purchase={selected} /> : null}
+            {isOwnerRow(selected) && user?.role === "owner" ? (
+              <PurchaseActions
+                key={`x${selected.id}`}
+                purchase={selected}
+                onDeleted={(number) => {
+                  setOpenId(null);
+                  setDeleted(number);
+                }}
+              />
+            ) : null}
           </aside>
         ) : null}
       </div>

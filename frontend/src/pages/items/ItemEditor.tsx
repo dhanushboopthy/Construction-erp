@@ -9,7 +9,9 @@ import styles from "@/components/Ledger.module.css";
 import { trimDecimal } from "@/lib/format";
 
 import { Converter } from "./Converter";
-import { CATEGORIES } from "./itemLabels";
+import { CATEGORIES, pipeSize } from "./itemLabels";
+
+const MM = /^\d+(\.\d{1,2})?$/;
 
 interface UnitRow {
   unit: string;
@@ -60,10 +62,10 @@ export function ItemDetail({ item, onClose }: { item: ItemRow; onClose: () => vo
               : "None"}
           </dd>
         </div>
-        {item.weight_per_piece_kg ? (
+        {item.category === "pipe" && (item.diameter_mm || item.thickness_mm) ? (
           <div>
-            <dt className={styles.sub}>Weight per piece</dt>
-            <dd>{item.weight_per_piece_kg} kg</dd>
+            <dt className={styles.sub}>Pipe size</dt>
+            <dd>{pipeSize(item)}</dd>
           </div>
         ) : null}
       </dl>
@@ -92,7 +94,9 @@ export function ItemEditor({
   const [baseWhole, setBaseWhole] = useState(item?.base_whole_only ?? false);
   const [size, setSize] = useState(item?.size ?? "");
   const [grade, setGrade] = useState(item?.grade ?? "");
-  const [weight, setWeight] = useState(item?.weight_per_piece_kg ?? "");
+  const [diameter, setDiameter] = useState(trimDecimal(item?.diameter_mm ?? ""));
+  const [thickness, setThickness] = useState(trimDecimal(item?.thickness_mm ?? ""));
+  const isPipe = category === "pipe";
   const [margin, setMargin] = useState(trimDecimal(item?.min_margin ?? "0"));
   const [leadDays, setLeadDays] = useState(item?.lead_time_days?.toString() ?? "");
   const [safetyDays, setSafetyDays] = useState(item?.safety_days?.toString() ?? "");
@@ -119,8 +123,14 @@ export function ItemEditor({
     if (!/^\d+(\.\d{1,2})?$/.test(gst) || Number(gst) > 100)
       found.gst_rate = "Enter a rate like 18.";
     if (!base.trim()) found.base_unit = "Enter what stock is counted in, e.g. kg or bag.";
-    if (weight && !/^\d+(\.\d{1,3})?$/.test(weight))
-      found.weight_per_piece_kg = "Up to 3 decimals.";
+    if (isPipe) {
+      if (diameter && (!MM.test(diameter) || Number(diameter) <= 0))
+        found.diameter_mm = "Enter the outer diameter in mm, like 25 or 48.3.";
+      if (thickness && (!MM.test(thickness) || Number(thickness) <= 0))
+        found.thickness_mm = "Enter the wall thickness in mm, like 2 or 3.2.";
+      else if (thickness && diameter && Number(thickness) >= Number(diameter))
+        found.thickness_mm = "The wall must be thinner than the pipe is wide.";
+    }
     if (!/^\d+(\.\d{1,4})?$/.test(margin)) found.min_margin = "Enter an amount like 1.25.";
     if (leadDays && (!/^\d{1,3}$/.test(leadDays) || Number(leadDays) > 365))
       found.lead_time_days = "Enter whole days, 0 to 365.";
@@ -160,7 +170,9 @@ export function ItemEditor({
       gst_rate: gst,
       size: size.trim() || null,
       grade: grade.trim() || null,
-      weight_per_piece_kg: weight || null,
+      // Weight per piece is no longer asked; an item that already has one keeps it.
+      diameter_mm: isPipe ? diameter || null : null,
+      thickness_mm: isPipe ? thickness || null : null,
       min_margin: margin,
       lead_time_days: leadDays ? Number(leadDays) : null,
       safety_days: safetyDays ? Number(safetyDays) : null,
@@ -188,7 +200,8 @@ export function ItemEditor({
     "hsn",
     "gst_rate",
     "base_unit",
-    "weight_per_piece_kg",
+    "diameter_mm",
+    "thickness_mm",
     "min_margin",
     "lead_time_days",
     "safety_days",
@@ -270,21 +283,33 @@ export function ItemEditor({
             hint="Tick for bags and pieces that cannot be split."
           />
         )}
-        <div className={styles.inline}>
-          <TextField label="Size" value={size} onChange={(e) => setSize(e.target.value)} />
-          <TextField label="Grade" value={grade} onChange={(e) => setGrade(e.target.value)} />
-          <span />
-        </div>
-        <TextField
-          label="Weight per piece (kg)"
-          rule="G7"
-          inputMode="decimal"
-          className={styles.amount}
-          value={weight}
-          onChange={(e) => setWeight(e.target.value)}
-          error={fieldError("weight_per_piece_kg")}
-          hint="Theoretical weight; billing by piece converts with it."
-        />
+        {isPipe ? (
+          <div className={styles.inline}>
+            <TextField
+              label="Outer diameter (mm)"
+              inputMode="decimal"
+              className={styles.amount}
+              value={diameter}
+              onChange={(e) => setDiameter(e.target.value)}
+              error={fieldError("diameter_mm")}
+            />
+            <TextField
+              label="Wall thickness (mm)"
+              inputMode="decimal"
+              className={styles.amount}
+              value={thickness}
+              onChange={(e) => setThickness(e.target.value)}
+              error={fieldError("thickness_mm")}
+            />
+            <TextField label="Grade" value={grade} onChange={(e) => setGrade(e.target.value)} />
+          </div>
+        ) : (
+          <div className={styles.inline}>
+            <TextField label="Size" value={size} onChange={(e) => setSize(e.target.value)} />
+            <TextField label="Grade" value={grade} onChange={(e) => setGrade(e.target.value)} />
+            <span />
+          </div>
+        )}
         <TextField
           label="Warn below margin (₹ per unit)"
           rule="B5"

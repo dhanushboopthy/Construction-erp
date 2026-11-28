@@ -1,12 +1,17 @@
 """Purchases with landed cost (Milestone 4, rules B1, B2, B6, B13, G1, G6).
 
 One use case, one transaction: price every line with `domain.landed_cost`, take the next
-purchase number, save the bill, add the stock (stock mode) and the supplier's payable."""
+purchase number, save the bill, add the stock (stock mode) and the supplier's payable.
+
+The owner may edit or delete a purchase later (SPEC 5.4). Either one appends reversing rows to
+the stock and supplier ledgers on the bill date, so the ledgers stay append-only, and the
+audit trail keeps the purchase as it was."""
 
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import (
@@ -16,12 +21,16 @@ from app.core.errors import (
     PermissionDeniedError,
 )
 from app.core.tenancy import current_tenant_id
+from app.domain import fiscal
 from app.domain import landed_cost as lc
 from app.domain import orders as order_rules
 from app.domain import weight_check as wc
 from app.domain.money import ZERO, money, qty
+from app.domain.stock_valuation import NegativeStockError
 from app.domain.units import UnitConversion, to_base
+from app.models.approvals import Approval
 from app.models.enums import (
+    AuditAction,
     DocType,
     ItemCategory,
     LedgerAccount,
@@ -32,9 +41,11 @@ from app.models.enums import (
     StockRef,
 )
 from app.models.masters import Item, Party
-from app.models.orders import PurchaseOrder
+from app.models.orders import PurchaseOrder, SalesLineLot
 from app.models.purchasing import CostComponent, Purchase, PurchaseCost, PurchaseLine
-from app.models.setup import Location
+from app.models.returns import DebitNote
+from app.models.setup import Location, ShopSettings
+from app.models.transport import DropShipLink, Trip
 from app.schemas.purchases import (
     CostComponentIn,
     CostComponentUpdate,
@@ -49,6 +60,7 @@ from app.schemas.purchases import (
     PurchasePreview,
 )
 from app.services import approvals as approval_service
+from app.services import audit as audit_service
 from app.services import closing as closing_service
 from app.services import items as item_service
 from app.services import ledgers
@@ -321,23 +333,22 @@ def _check_lots(data: PurchaseCreate, priced: list[PricedLine]) -> None:
             )
 
 
-def create(
+def _check_and_price(
     db: Session,
     data: PurchaseCreate,
+    items: dict[int, Item],
+    supplier: Party,
     *,
-    actor_id: int,
-    can_access: bool,
-    is_owner: bool = False,
-) -> Purchase:
-    if not can_access:
-        raise PermissionDeniedError("You can only enter purchases for your own shop")
-    supplier, location, items = _load_context(db, data)
-    closing_service.ensure_day_open(db, location.id, data.bill_date)
+    editing: int | None = None,
+) -> tuple[ShopSettings, list[PricedLine]]:
+    """Everything a bill must pass before it is saved, new or edited: not entered twice, every
+    line priced, a note on a weight that differs, lots only on cement."""
     duplicate = db.execute(
         select(Purchase.number).where(
             Purchase.tenant_id == current_tenant_id(db),
             Purchase.supplier_id == supplier.id,
             func.lower(Purchase.bill_no) == data.bill_no.lower(),
+            *([Purchase.id != editing] if editing is not None else []),
         )
     ).first()
     if duplicate:
@@ -362,39 +373,96 @@ def create(
             )
 
     _check_lots(data, priced)
-    order = approval = None
-    if data.purchase_order_id is not None:
-        order, approval = order_service.check_bill(
-            db,
-            data.purchase_order_id,
-            supplier_id=supplier.id,
-            location_id=location.id,
-            lines=[
-                order_service.BillLine(
-                    p.item.id,
-                    p.item.name,
-                    p.billed_qty,
-                    p.data.rate * p.data.quantity / p.billed_qty,
-                )
-                for p in priced
-            ],
-            approval_ids=data.approval_ids,
-            actor_id=actor_id,
-            is_owner=is_owner,
-            settings=settings,
-        )
+    return settings, priced
 
-    number = allocate_number(
+
+def _match_order(
+    db: Session,
+    data: PurchaseCreate,
+    priced: list[PricedLine],
+    *,
+    supplier: Party,
+    location: Location,
+    settings: ShopSettings,
+    actor_id: int,
+    is_owner: bool,
+) -> tuple[PurchaseOrder | None, Approval | None]:
+    if data.purchase_order_id is None:
+        return None, None
+    return order_service.check_bill(
         db,
+        data.purchase_order_id,
+        supplier_id=supplier.id,
         location_id=location.id,
-        doc_type=DocType.PURCHASE_ENTRY,
-        on=data.bill_date,
-        fy_start_month=settings.financial_year_start_month,
+        lines=[
+            order_service.BillLine(
+                p.item.id,
+                p.item.name,
+                p.billed_qty,
+                p.data.rate * p.data.quantity / p.billed_qty,
+            )
+            for p in priced
+        ],
+        approval_ids=data.approval_ids,
+        actor_id=actor_id,
+        is_owner=is_owner,
+        settings=settings,
     )
-    goods = money(sum((p.result.goods_value for p in priced), ZERO))
-    gst = money(sum((p.result.gst for p in priced), ZERO))
-    charges = money(sum((p.result.charges_total for p in priced), ZERO))
-    payable = money(
+
+
+def _build_lines(db: Session, priced: list[PricedLine]) -> list[PurchaseLine]:
+    return [
+        PurchaseLine(
+            tenant_id=current_tenant_id(db),
+            line_no=index,
+            item_id=p.item.id,
+            unit=p.data.unit.lower(),
+            quantity=p.data.quantity,
+            received_quantity=p.data.received_quantity or p.data.quantity,
+            billed_qty=qty(p.billed_qty),
+            received_qty=qty(p.received_qty),
+            rate=p.data.rate,
+            gst_rate=p.gst_rate,
+            goods_value=p.result.goods_value,
+            gst_amount=p.result.gst,
+            charges_total=p.result.charges_total,
+            total_cost=p.result.total_cost,
+            unit_cost=p.result.unit_cost,
+            weight_variance_pct=p.weight.variance_pct,
+            weight_flagged=p.weight.flagged,
+            weight_note=(p.data.weight_note or "").strip() or None,
+            mfg_week=p.data.mfg_week,
+            mfg_year=p.data.mfg_year,
+            batch_no=(p.data.batch_no or "").strip() or None,
+            costs=[
+                PurchaseCost(
+                    tenant_id=current_tenant_id(db),
+                    component_id=c.component_id,
+                    name=c.name,
+                    basis=c.basis,
+                    rate=c.rate,
+                    total=c.total,
+                    on_supplier_bill=c.on_supplier_bill,
+                )
+                for c in p.charges
+            ],
+        )
+        for index, p in enumerate(priced, start=1)
+    ]
+
+
+def _fill_header(purchase: Purchase, data: PurchaseCreate, priced: list[PricedLine]) -> None:
+    """The bill's own fields and its totals, from the priced lines."""
+    purchase.supplier_id = data.supplier_id
+    purchase.bill_no = data.bill_no.strip()
+    purchase.bill_date = data.bill_date
+    purchase.due_date = data.due_date
+    purchase.mode = data.mode
+    purchase.note = data.note
+    purchase.goods_value = money(sum((p.result.goods_value for p in priced), ZERO))
+    purchase.gst_amount = money(sum((p.result.gst for p in priced), ZERO))
+    purchase.charges_total = money(sum((p.result.charges_total for p in priced), ZERO))
+    purchase.supplier_payable = money(
         sum(
             (
                 lc.supplier_payable(p.result.goods_value, p.result.gst, p.on_bill_charges)
@@ -403,96 +471,308 @@ def create(
             ZERO,
         )
     )
-    purchase = Purchase(
-        tenant_id=current_tenant_id(db),
-        number=number,
-        supplier_id=supplier.id,
-        location_id=location.id,
-        bill_no=data.bill_no.strip(),
-        bill_date=data.bill_date,
-        due_date=data.due_date,
-        mode=data.mode,
-        status=PurchaseStatus.POSTED,
-        goods_value=goods,
-        gst_amount=gst,
-        charges_total=charges,
-        supplier_payable=payable,
-        note=data.note,
-        purchase_order_id=order.id if order else None,
-        match_approval_id=approval.id if approval else None,
-        lines=[
-            PurchaseLine(
-                tenant_id=current_tenant_id(db),
-                line_no=index,
-                item_id=p.item.id,
-                unit=p.data.unit.lower(),
-                quantity=p.data.quantity,
-                received_quantity=p.data.received_quantity or p.data.quantity,
-                billed_qty=qty(p.billed_qty),
-                received_qty=qty(p.received_qty),
-                rate=p.data.rate,
-                gst_rate=p.gst_rate,
-                goods_value=p.result.goods_value,
-                gst_amount=p.result.gst,
-                charges_total=p.result.charges_total,
-                total_cost=p.result.total_cost,
-                unit_cost=p.result.unit_cost,
-                weight_variance_pct=p.weight.variance_pct,
-                weight_flagged=p.weight.flagged,
-                weight_note=(p.data.weight_note or "").strip() or None,
-                mfg_week=p.data.mfg_week,
-                mfg_year=p.data.mfg_year,
-                batch_no=(p.data.batch_no or "").strip() or None,
-                costs=[
-                    PurchaseCost(
-                        tenant_id=current_tenant_id(db),
-                        component_id=c.component_id,
-                        name=c.name,
-                        basis=c.basis,
-                        rate=c.rate,
-                        total=c.total,
-                        on_supplier_bill=c.on_supplier_bill,
-                    )
-                    for c in p.charges
-                ],
-            )
-            for index, p in enumerate(priced, start=1)
-        ],
-    )
-    db.add(purchase)
-    db.flush()
-    if approval is not None:
-        approval_service.mark_used([approval], number)
 
-    if data.mode is PurchaseMode.STOCK:
+
+def _post(db: Session, purchase: Purchase, actor_id: int) -> None:
+    """Stock in (stock mode) and what we owe the supplier."""
+    if purchase.mode is PurchaseMode.STOCK:
         for line in purchase.lines:
             ledgers.add_stock_move(
                 db,
                 item_id=line.item_id,
-                location_id=location.id,
-                entry_date=data.bill_date,
+                location_id=purchase.location_id,
+                entry_date=purchase.bill_date,
                 qty_in=line.received_qty,
                 unit_cost=line.unit_cost,
                 ref_type=StockRef.PURCHASE,
                 ref_id=purchase.id,
-                narration=f"Purchase {number}",
+                narration=f"Purchase {purchase.number}",
                 actor_id=actor_id,
             )
     ledgers.add_party_entry(
         db,
-        party_id=supplier.id,
+        party_id=purchase.supplier_id,
         site_id=None,
         account=LedgerAccount.PAYABLE,
-        entry_date=data.bill_date,
+        entry_date=purchase.bill_date,
         ref_type=PartyRef.PURCHASE,
         ref_id=purchase.id,
-        doc_no=number,
-        credit=payable,
+        doc_no=purchase.number,
+        credit=purchase.supplier_payable,
         narration=f"Bill {purchase.bill_no}",
         actor_id=actor_id,
     )
+
+
+@dataclass(frozen=True)
+class _Posted:
+    """What a saved purchase put on the ledgers, kept while its lines are replaced."""
+
+    id: int
+    number: str
+    location_id: int
+    supplier_id: int
+    bill_no: str
+    bill_date: date
+    mode: PurchaseMode
+    supplier_payable: Decimal
+    stock: tuple[tuple[int, Decimal, Decimal], ...]  # (item, received base qty, unit cost)
+
+    @classmethod
+    def of(cls, p: Purchase) -> "_Posted":
+        return cls(
+            p.id,
+            p.number,
+            p.location_id,
+            p.supplier_id,
+            p.bill_no,
+            p.bill_date,
+            p.mode,
+            p.supplier_payable,
+            tuple((ln.item_id, ln.received_qty, ln.unit_cost) for ln in p.lines),
+        )
+
+
+def _reverse(db: Session, posted: _Posted, actor_id: int, what: str) -> None:
+    """Undo `_post` on the purchase's own bill date. The ledgers stay append-only: these are new
+    rows that cancel the old ones, never an edit of them."""
+    if posted.mode is PurchaseMode.STOCK:
+        for item_id, received, cost in posted.stock:
+            ledgers.add_stock_move(
+                db,
+                item_id=item_id,
+                location_id=posted.location_id,
+                entry_date=posted.bill_date,
+                qty_out=received,
+                unit_cost=cost,
+                ref_type=StockRef.PURCHASE,
+                ref_id=posted.id,
+                narration=f"Purchase {posted.number} {what}",
+                actor_id=actor_id,
+            )
+    ledgers.add_party_entry(
+        db,
+        party_id=posted.supplier_id,
+        site_id=None,
+        account=LedgerAccount.PAYABLE,
+        entry_date=posted.bill_date,
+        ref_type=PartyRef.PURCHASE,
+        ref_id=posted.id,
+        doc_no=posted.number,
+        applies_to=posted.number,
+        debit=posted.supplier_payable,
+        narration=f"Bill {posted.bill_no} {what}",
+        actor_id=actor_id,
+    )
+
+
+def create(
+    db: Session,
+    data: PurchaseCreate,
+    *,
+    actor_id: int,
+    can_access: bool,
+    is_owner: bool = False,
+) -> Purchase:
+    if not can_access:
+        raise PermissionDeniedError("You can only enter purchases for your own shop")
+    supplier, location, items = _load_context(db, data)
+    closing_service.ensure_day_open(db, location.id, data.bill_date)
+    settings, priced = _check_and_price(db, data, items, supplier)
+    order, approval = _match_order(
+        db,
+        data,
+        priced,
+        supplier=supplier,
+        location=location,
+        settings=settings,
+        actor_id=actor_id,
+        is_owner=is_owner,
+    )
+
+    number = allocate_number(
+        db,
+        location_id=location.id,
+        doc_type=DocType.PURCHASE_ENTRY,
+        on=data.bill_date,
+        fy_start_month=settings.financial_year_start_month,
+    )
+    purchase = Purchase(
+        tenant_id=current_tenant_id(db),
+        number=number,
+        location_id=location.id,
+        status=PurchaseStatus.POSTED,
+        purchase_order_id=order.id if order else None,
+        match_approval_id=approval.id if approval else None,
+        lines=_build_lines(db, priced),
+    )
+    _fill_header(purchase, data, priced)
+    db.add(purchase)
+    db.flush()
+    if approval is not None:
+        approval_service.mark_used([approval], number)
+    _post(db, purchase, actor_id)
     db.commit()
     return purchase
+
+
+# ---------------------------------------------------------------------------- edit and delete
+
+
+def _snapshot(purchase: Purchase) -> dict[str, object]:
+    """The bill's lines as they were, for the audit trail (the header is audited on its own)."""
+    return {
+        "number": purchase.number,
+        "lines": [
+            {
+                "item_id": ln.item_id,
+                "unit": ln.unit,
+                "quantity": str(ln.quantity),
+                "received_quantity": str(ln.received_quantity),
+                "rate": str(ln.rate),
+                "gst_rate": str(ln.gst_rate),
+                "unit_cost": str(ln.unit_cost),
+                "charges": [
+                    {"name": c.name, "rate": str(c.rate), "total": str(c.total)} for c in ln.costs
+                ],
+            }
+            for ln in purchase.lines
+        ],
+    }
+
+
+def _ensure_free(db: Session, purchase: Purchase, *, deleting: bool) -> None:
+    """Other documents that point at this purchase or its lines keep it as it is."""
+    line_ids = [ln.id for ln in purchase.lines]
+    note = db.execute(
+        select(DebitNote.number).where(DebitNote.purchase_id == purchase.id).limit(1)
+    ).scalar_one_or_none()
+    if note is not None:
+        raise BusinessRuleError(
+            f"Goods on this purchase were returned with debit note {note}, so it cannot be "
+            "changed. Record any further correction as a debit note.",
+            code="PURCHASE_HAS_RETURNS",
+        )
+
+    def exists(stmt: Select[int]) -> bool:
+        return db.execute(stmt.limit(1)).first() is not None
+
+    if exists(select(SalesLineLot.id).where(SalesLineLot.purchase_line_id.in_(line_ids))):
+        raise BusinessRuleError(
+            "Cement from this purchase is already on bills, so it cannot be changed.",
+            code="PURCHASE_LOTS_SOLD",
+        )
+    if exists(select(DropShipLink.id).where(DropShipLink.purchase_line_id.in_(line_ids))):
+        raise BusinessRuleError(
+            "A direct sale is linked to this purchase, so it cannot be changed.",
+            code="PURCHASE_HAS_DIRECT_SALE",
+        )
+    if deleting and exists(select(Trip.id).where(Trip.purchase_id == purchase.id)):
+        raise BusinessRuleError(
+            "A transport trip is recorded for this purchase, so it cannot be deleted.",
+            code="PURCHASE_HAS_TRIP",
+        )
+
+
+def _ensure_stock_holds(db: Session, item_ids: set[int], location_id: int) -> None:
+    """Rule B13 after the change: stock never runs below zero, then or now."""
+    db.flush()
+    for item_id in sorted(item_ids):
+        item = db.get(Item, item_id)
+        name = item.name if item else "An item"
+        try:
+            _position, here = ledgers.stock_position(db, item_id, location_id)
+        except NegativeStockError:
+            here = Decimal("-1")
+        if here < ZERO:
+            raise BusinessRuleError(
+                f"{name}: some of this stock is already sold or moved, so the purchase cannot "
+                "take it back. Return it with a debit note instead.",
+                code="STOCK_ALREADY_USED",
+            )
+
+
+def _editable(db: Session, purchase_id: int) -> Purchase:
+    purchase = get_purchase(db, purchase_id)
+    # A filed GST period stays as filed; the owner can lift the lock (FM7). A closed shop-day
+    # does not stop the owner here: an edit or delete may come any time (owner decision).
+    closing_service.ensure_period_open(db, purchase.bill_date)
+    return purchase
+
+
+def update(
+    db: Session, purchase_id: int, data: PurchaseCreate, *, actor_id: int, is_owner: bool
+) -> Purchase:
+    """Owner only: change a saved purchase in place. It keeps its number. The old stock and
+    payable are reversed and the new ones posted, all on the bill dates, in one transaction."""
+    purchase = _editable(db, purchase_id)
+    if data.location_id != purchase.location_id:
+        raise BusinessRuleError(
+            "The place the goods arrived cannot change. Delete the purchase and enter it again.",
+            code="PURCHASE_PLACE_FIXED",
+            field="location_id",
+        )
+    settings = get_settings_row(db)
+    start = settings.financial_year_start_month
+    if fiscal.fy_label(data.bill_date, start) != fiscal.fy_label(purchase.bill_date, start):
+        raise BusinessRuleError(
+            "The bill date must stay in the same financial year as the purchase number.",
+            code="PURCHASE_YEAR_FIXED",
+            field="bill_date",
+        )
+    closing_service.ensure_period_open(db, data.bill_date)
+    _ensure_free(db, purchase, deleting=False)
+    supplier, location, items = _load_context(db, data)
+    _, priced = _check_and_price(db, data, items, supplier, editing=purchase.id)
+    old_items = {ln.item_id for ln in purchase.lines}
+    ledgers.lock_items(db, old_items | {p.item.id for p in priced})
+    audit_service.record_event(
+        db, AuditAction.UPDATE, "purchase_lines", purchase.id, _snapshot(purchase), actor_id
+    )
+
+    before = _Posted.of(purchase)
+    purchase.lines.clear()
+    db.flush()  # the old lines and their charges are gone before the order check counts lines
+    order, approval = _match_order(
+        db,
+        data,
+        priced,
+        supplier=supplier,
+        location=location,
+        settings=settings,
+        actor_id=actor_id,
+        is_owner=is_owner,
+    )
+    purchase.purchase_order_id = order.id if order else None
+    purchase.match_approval_id = approval.id if approval else None
+    purchase.lines.extend(_build_lines(db, priced))
+    _fill_header(purchase, data, priced)
+    db.flush()
+    if approval is not None:
+        approval_service.mark_used([approval], purchase.number)
+    # The new stock goes in before the old comes out, so a same-day sale is not counted short.
+    _post(db, purchase, actor_id)
+    _reverse(db, before, actor_id, "edited")
+    _ensure_stock_holds(db, old_items | {p.item.id for p in priced}, purchase.location_id)
+    db.commit()
+    return purchase
+
+
+def delete(db: Session, purchase_id: int, *, actor_id: int) -> None:
+    """Owner only: remove a purchase. Its stock comes out and the supplier no longer shows it as
+    owed (reversing rows on the bill date); the audit trail keeps what it was."""
+    purchase = _editable(db, purchase_id)
+    _ensure_free(db, purchase, deleting=True)
+    items = {ln.item_id for ln in purchase.lines}
+    ledgers.lock_items(db, items)
+    audit_service.record_event(
+        db, AuditAction.DELETE, "purchase_lines", purchase.id, _snapshot(purchase), actor_id
+    )
+    _reverse(db, _Posted.of(purchase), actor_id, "deleted")
+    if purchase.mode is PurchaseMode.STOCK:
+        _ensure_stock_holds(db, items, purchase.location_id)
+    db.delete(purchase)
+    db.commit()
 
 
 def get_purchase(db: Session, purchase_id: int) -> Purchase:

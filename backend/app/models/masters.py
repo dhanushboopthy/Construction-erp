@@ -47,6 +47,9 @@ class Item(Base, TenantMixin, TimestampMixin, ActorMixin, Audited):
     size: Mapped[str | None] = mapped_column(String(50))
     grade: Mapped[str | None] = mapped_column(String(50))
     weight_per_piece_kg: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))  # G7
+    # Pipes are described by their size in mm, not their weight: outer diameter and wall thickness.
+    diameter_mm: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    thickness_mm: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
     # Owner only: the least margin per base unit before the owner is warned (B5).
     min_margin: Mapped[UnitCost] = mapped_column(default=Decimal("0"))
     # FM6: days from ordering to delivery and days of sales kept as safety stock; blank means the

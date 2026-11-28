@@ -77,6 +77,10 @@ section 8; migrations chain from 0030).
 | R5 | Stock dashboard | Value by place and category, low stock and slow stock on one screen | **Done** (`feat/stock-dashboard`) |
 | R6 | Batch (lot) on every purchase line | A purchase line keeps its batch; the batch shows on the bill | **Done** (`feat/purchase-batches`; batch-wise stock report not built yet) |
 | R7 | Print the tax invoice, proforma and quotation on the owner's Tally-style template | The PDF has the consignee/buyer blocks, details grid, tax lines, HSN summary, tax in words, PAN, bank branch and jurisdiction; a 35-line bill runs to two pages | **Done** (`feat/bill-print-layout`; no logo or CIN yet) |
+| R8 | Edit and delete a purchase (owner), at any time | An edited purchase keeps its number and stock, average cost and supplier balance follow it; a deleted one takes its stock and payable away; the integrity checks stay green | **Done** (refused while its stock is used or a debit note, sold cement lot, direct sale or trip needs it; a locked GST period still applies) |
+| R9 | Cancel a bill without asking a reason | One confirm cancels; the credit note reads "Bill cancelled" | **Done** |
+| R10 | Item screen: no weight per piece; pipes asked in mm | The weight box is gone; a pipe asks outer diameter and wall thickness in mm | **Done** (items that already have a weight keep it) |
+| R11 | Dashboard figures stay inside their cards | A crore-sized amount shrinks to fit its card | **Done** |
 
 ## UI refresh ("Site navy")
 

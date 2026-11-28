@@ -1,13 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 
 import { toFormError } from "@/api/errors";
 import { useCancelInvoice } from "@/api/returns";
 import { Button } from "@/components/Button";
-import { TextField } from "@/components/Field";
 import styles from "@/components/Ledger.module.css";
 
 /** Owner only. A bill is never deleted (B16): cancelling issues a credit note for all of it,
- * which puts the stock back and takes the amount off the customer's account. */
+ * which puts the stock back and takes the amount off the customer's account. One confirm step,
+ * no reason asked. */
 export function CancelBill({
   invoiceId,
   paidAtBilling,
@@ -17,18 +17,12 @@ export function CancelBill({
 }) {
   const cancel = useCancelInvoice();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (reason.trim().length < 3) {
-      setError("Say why the bill is cancelled.");
-      return;
-    }
+  async function confirm() {
     setError(null);
     try {
-      await cancel.mutateAsync({ id: invoiceId, reason: reason.trim() });
+      await cancel.mutateAsync({ id: invoiceId });
       setOpen(false);
     } catch (err) {
       setError(toFormError(err).message);
@@ -45,7 +39,7 @@ export function CancelBill({
     );
   }
   return (
-    <form className={styles.subsection} onSubmit={(e) => void onSubmit(e)} noValidate>
+    <div className={styles.subsection} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <h3>Cancel this bill</h3>
       <p className={styles.sub}>
         The bill keeps its number and stays on record. A credit note reverses all of it: the stock
@@ -54,20 +48,22 @@ export function CancelBill({
           ? " Money taken with the bill stays on the customer's account as credit."
           : ""}
       </p>
-      <TextField
-        label="Why is it cancelled?"
-        value={reason}
-        maxLength={250}
-        autoFocus
-        error={error}
-        onChange={(e) => setReason(e.target.value)}
-      />
+      {error ? (
+        <p role="alert" className={styles.formError}>
+          {error}
+        </p>
+      ) : null}
       <div className={styles.actions}>
-        <Button type="submit" variant="primary" disabled={cancel.isPending}>
+        <Button
+          variant="primary"
+          autoFocus
+          disabled={cancel.isPending}
+          onClick={() => void confirm()}
+        >
           {cancel.isPending ? "Cancelling…" : "Cancel the bill"}
         </Button>
         <Button onClick={() => setOpen(false)}>Keep it</Button>
       </div>
-    </form>
+    </div>
   );
 }

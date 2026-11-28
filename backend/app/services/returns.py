@@ -248,7 +248,7 @@ def cancelling_note(db: Session, invoice_id: int) -> CreditNote | None:
 def cancel_invoice(
     db: Session,
     invoice_id: int,
-    reason: str,
+    reason: str | None,
     *,
     actor_id: int,
     can_access: Callable[[int], bool],
@@ -276,9 +276,10 @@ def cancel_invoice(
         )
     if compliance_service.live_einvoice(db, invoice.id) is not None:
         raise BusinessRuleError("Cancel the IRN on this bill first.", code="CANCEL_IRN_FIRST")
+    why = (reason or "").strip()
     data = CreditNoteCreate(
         invoice_id=invoice.id,
-        reason=f"Bill cancelled: {reason}"[:300],
+        reason=f"Bill cancelled: {why}"[:300] if why else "Bill cancelled",
         lines=[ReturnLineIn(line_id=x.id, quantity=x.quantity) for x in invoice.lines],
     )
     return create_credit_note(

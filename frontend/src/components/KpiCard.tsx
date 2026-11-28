@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ProgressBar } from "./ProgressBar";
@@ -12,6 +12,33 @@ export interface KpiProgress {
   max?: number;
   /** Accessible name of the bar, e.g. "Share of dues overdue". */
   label: string;
+}
+
+const MIN_FIGURE_PX = 14;
+
+/** Shrinks the figure until it fits its column, so a long amount never runs out of the card.
+ * The CSS size is the starting point; this only ever makes it smaller. */
+function useFitWidth<T extends HTMLElement>(content: ReactNode) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      const room = el.clientWidth;
+      const need = el.scrollWidth;
+      if (room > 0 && need > room) {
+        const current = parseFloat(getComputedStyle(el).fontSize);
+        el.style.fontSize = `${Math.max(MIN_FIGURE_PX, Math.floor((current * room) / need))}px`;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver(fit);
+    if (el.parentElement) watcher.observe(el.parentElement);
+    return () => watcher.disconnect();
+  }, [content]);
+  return ref;
 }
 
 /**
@@ -36,6 +63,7 @@ export function KpiCard({
   progress?: KpiProgress;
   href?: string;
 }) {
+  const figure = useFitWidth<HTMLElement>(value);
   const body = (
     <>
       <div className={styles.top}>
@@ -46,7 +74,9 @@ export function KpiCard({
           </span>
         ) : null}
       </div>
-      <strong className={styles.value}>{value}</strong>
+      <strong ref={figure} className={styles.value}>
+        {value}
+      </strong>
       {note ? <span className={styles.note}>{note}</span> : null}
       {progress ? (
         <div className={styles.progress}>

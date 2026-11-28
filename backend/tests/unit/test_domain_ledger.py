@@ -162,6 +162,43 @@ class TestStockReplay:
         result = stock_valuation.replay([])
         assert result.total == stock_valuation.EMPTY and result.by_location == {}
 
+    def test_a_purchase_taken_back_leaves_the_average_as_if_it_never_came(self):
+        from app.domain.stock_valuation import StockMove
+
+        day = date(2026, 10, 1)
+        moves = [
+            StockMove(day, "S1", D("100"), D("0"), D("50")),  # in 100 @ 50
+            StockMove(day, "S1", D("100"), D("0"), D("60")),  # in 100 @ 60 (entered wrong)
+            StockMove(day, "S1", D("100"), D("0"), D("58")),  # the same bill again, corrected
+            # The wrong one is taken back at its own cost, not at the average.
+            StockMove(day, "S1", D("0"), D("100"), D("60"), takes_back_receipt=True),
+        ]
+        result = stock_valuation.replay(moves)
+        # As if only 100 @ 50 and 100 @ 58 came in: (5,000 + 5,800) / 200 = 54.
+        assert result.total == stock_valuation.StockPosition(D("200.000"), D("54.0000"))
+        assert result.by_location == {"S1": D("200.000")}
+
+    def test_taking_back_more_than_is_held_is_refused(self):
+        from app.domain.stock_valuation import StockMove
+
+        day = date(2026, 10, 1)
+        moves = [
+            StockMove(day, "S1", D("100"), D("0"), D("50")),
+            StockMove(day, "S1", D("0"), D("60"), D("50")),  # sold 60
+            StockMove(day, "S1", D("0"), D("100"), D("50"), takes_back_receipt=True),
+        ]
+        with pytest.raises(stock_valuation.NegativeStockError):
+            stock_valuation.replay(moves)
+
+    def test_unreceive_the_whole_stock_and_never_below_zero_cost(self):
+        pos = stock_valuation.StockPosition(D("100"), D("50"))
+        assert stock_valuation.unreceive(pos, D("100"), D("50")).quantity == D("0.000")
+        # Taking back at a cost above the average cannot push the average below zero.
+        low = stock_valuation.unreceive(stock_valuation.StockPosition(D("10"), D("5")), "5", "20")
+        assert low == stock_valuation.StockPosition(D("5.000"), D("0.0000"))
+        with pytest.raises(ValueError, match="must be positive"):
+            stock_valuation.unreceive(pos, "0", "50")
+
     def test_stock_that_runs_out_resets_the_average(self):
         from app.domain.stock_valuation import StockMove
 

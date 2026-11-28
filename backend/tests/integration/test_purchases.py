@@ -772,3 +772,121 @@ def test_count_rules(client, world):
         ).status_code
         == 404
     )
+
+
+# ------------------------------------------------------------------ edit and delete (owner)
+
+
+def _owed(client, world):
+    return client.get(
+        f"/api/v1/parties/{world['supplier']['id']}/statement", headers=world["owner"]
+    ).json()["payable"]["balance"]
+
+
+def test_owner_edits_a_purchase_in_place_and_stock_and_payable_follow(client, world, seeded):
+    from app.services import verify
+
+    owner = world["owner"]
+    saved = post_purchase(client, world).json()
+    assert _owed(client, world) == "649000.00"
+
+    # 10 ton becomes 8 ton at a new rate, with no charges: same number, new figures.
+    body = bill(
+        world,
+        lines=[{"item_id": world["tmt"]["id"], "unit": "ton", "quantity": "8", "rate": "50000"}],
+        note="Corrected quantity",
+    )
+    edited = client.put(f"/api/v1/purchases/{saved['id']}", headers=owner, json=body)
+    assert edited.status_code == 200, edited.text
+    out = edited.json()
+    assert out["number"] == saved["number"] and out["note"] == "Corrected quantity"
+    assert (out["goods_value"], out["supplier_payable"]) == ("400000.00", "472000.00")
+    assert out["lines"][0]["unit_cost"] == "50.0000" and out["lines"][0]["costs"] == []
+
+    stock = _stock(client, owner)["TMT 12 mm"]
+    assert (stock["quantity"], stock["avg_cost"]) == ("8000.000", "50.0000")
+    assert _owed(client, world) == "472000.00"
+    listed = client.get("/api/v1/purchases", headers=owner).json()
+    assert listed["total"] == 1 and listed["items"][0]["supplier_payable"] == "472000.00"
+
+    checks = {c.name: c for c in verify.run_checks(seeded, full=True).checks}
+    assert checks["Accounts agree with documents"].state == "ok", checks
+    assert checks["Document numbers"].state == "ok", checks
+    assert checks["Protection against edits"].state == "ok", checks
+
+
+def test_owner_deletes_a_purchase_and_its_stock_and_payable_go(client, world, seeded):
+    from app.services import verify
+
+    owner = world["owner"]
+    first = post_purchase(client, world).json()
+    post_purchase(client, world, bill_no="B-2")
+    gone = client.delete(f"/api/v1/purchases/{first['id']}", headers=owner)
+    assert gone.status_code == 204, gone.text
+    assert client.get(f"/api/v1/purchases/{first['id']}", headers=owner).status_code == 404
+    assert client.get("/api/v1/purchases", headers=owner).json()["total"] == 1
+    assert _stock(client, owner)["TMT 12 mm"]["quantity"] == "10000.000"
+    assert _owed(client, world) == "649000.00"
+
+    # The same supplier bill can be keyed again; the deleted number is explained, not a gap.
+    again = post_purchase(client, world)
+    assert again.status_code == 201, again.text
+    assert again.json()["number"] == "S1P/26-27/00003"
+    checks = {c.name: c for c in verify.run_checks(seeded, full=True).checks}
+    assert checks["Document numbers"].state == "ok", checks
+    assert checks["Accounts agree with documents"].state == "ok", checks
+    assert checks["Stock"].state == "ok", checks
+
+
+def test_edit_and_delete_are_for_the_owner_and_refused_when_other_documents_need_them(
+    client, world
+):
+    owner = world["owner"]
+    saved = post_purchase(client, world, location="G1").json()
+    url = f"/api/v1/purchases/{saved['id']}"
+    for who in (COUNTER, ACCOUNTANT):
+        headers = login(client, *who)
+        assert client.delete(url, headers=headers).status_code == 403
+        assert client.put(url, headers=headers, json=bill(world, location="G1")).status_code == 403
+    assert client.delete("/api/v1/purchases/99999", headers=owner).status_code == 404
+
+    # The place cannot change, and the bill cannot clash with another bill of the supplier.
+    moved = client.put(url, headers=owner, json=bill(world, location="S1"))
+    assert moved.json()["code"] == "PURCHASE_PLACE_FIXED"
+    post_purchase(client, world, bill_no="B-9", location="G1")
+    clash = client.put(url, headers=owner, json=bill(world, bill_no="B-9", location="G1"))
+    assert clash.json()["code"] == "DUPLICATE_BILL"
+
+    # Stock already moved on cannot be taken back.
+    client.post(
+        "/api/v1/transfers",
+        headers=owner,
+        json={
+            "from_location_id": world["loc"]["G1"],
+            "to_location_id": world["loc"]["S1"],
+            "lines": [{"item_id": world["tmt"]["id"], "quantity": "15", "unit": "ton"}],
+        },
+    )
+    used = client.delete(url, headers=owner)
+    assert used.status_code == 409 and used.json()["code"] == "STOCK_ALREADY_USED", used.text
+
+    # A purchase with a debit note keeps its figures.
+    other = post_purchase(client, world, bill_no="B-3", location="S2").json()
+    client.post(
+        "/api/v1/debit-notes",
+        headers=owner,
+        json={
+            "purchase_id": other["id"],
+            "reason": "Rusted bars",
+            "lines": [{"line_id": other["lines"][0]["id"], "quantity": "1"}],
+        },
+    )
+    for response in (
+        client.delete(f"/api/v1/purchases/{other['id']}", headers=owner),
+        client.put(
+            f"/api/v1/purchases/{other['id']}",
+            headers=owner,
+            json=bill(world, bill_no="B-3", location="S2"),
+        ),
+    ):
+        assert response.json()["code"] == "PURCHASE_HAS_RETURNS", response.text

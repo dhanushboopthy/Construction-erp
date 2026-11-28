@@ -72,7 +72,7 @@ Each rule becomes at least one automated test. "Setting" means the value lives i
 | B13 | Stock cannot go negative at a location, except direct-from-supplier lines. | `domain/stock_valuation.py` |
 | B14 | Billed vs weighbridge weight (purchases) and billed vs slip weight (sales): variance above `weight_variance_pct` (default 0.50%, G20) flags the document and needs a note. | `domain/weight_check.py` |
 | B15 | Supplier target schemes: volume target per period; progress updates on each purchase; alert at 80%; rebate recorded as a supplier credit note when earned. | M11 |
-| B16 | Issued documents are never deleted or edited in place. Numbers are gapless per location, document type and financial year (April–March), at most 16 characters (G4). Corrections use credit or debit notes. Every change is audit-logged. | `services/numbering.py`, `services/audit.py` |
+| B16 | Issued documents are never deleted or edited in place. Numbers are gapless per location, document type and financial year (April–March), at most 16 characters (G4). Corrections use credit or debit notes. Every change is audit-logged. Exception (owner, 2026-11-28): the owner may edit or delete a purchase; the ledgers get reversing rows (Milestone 4 notes). | `services/numbering.py`, `services/audit.py` |
 | B17 | Weighbridge slips and delivery proof are attached to purchases, sales and trips. | M11 |
 | B18 | Transport is by hired vehicles today. Freight is payable to the vehicle owner. Vehicles carry an `is_own` flag for the future. | M9 |
 
@@ -827,7 +827,12 @@ cannot change once created (it is printed inside document numbers).
   numbers, so a conversion that would give 30.2 bags is refused. `item.base_unit` cannot change
   once the item exists.
 - Units: the base unit is implicit (factor 1); `item_unit` lists the others. When an item is
-  counted in kg and has `weight_per_piece_kg`, "piece" is available automatically (G7).
+  counted in kg and has `weight_per_piece_kg`, "piece" is available automatically (G7). The item
+  screen no longer asks for the weight per piece (owner, 2026-11-28: items are priced by kg); an
+  item that already has one keeps it, and the API and the Excel import still accept it.
+- Pipes are described by size, not weight: `item.diameter_mm` (outer diameter) and
+  `item.thickness_mm` (wall thickness), both optional, asked on the item screen in place of
+  "Size" when the category is Pipes (migration 0046).
 - `item.min_margin` is owner-only: counter staff and the accountant get `ItemOut`, the owner
   `ItemOwnerOut` (B4). Items are created and edited by the owner only; everyone can read them.
 - Credit terms on a party (`credit_allowed`, `credit_limit`, `credit_days`) are set by the owner
@@ -867,6 +872,20 @@ stock ledger moved here from Milestone 4 because opening stock is its first writ
   and the origin must hold the quantity (B13). A count's variance is posted at the average cost
   as an adjustment; only the owner posts, and only the owner sees rupee variances.
 - Mode `direct` writes the supplier payable but no stock rows (Milestone 9 links it to a sale).
+- **Edit and delete (owner, decided 2026-11-28; the one exception to B16).** `PUT
+  /purchases/{id}` replaces a purchase's details and lines in place; it keeps its number, so
+  the place and the financial year cannot change (`PURCHASE_PLACE_FIXED`,
+  `PURCHASE_YEAR_FIXED`). `DELETE /purchases/{id}` removes it. Either one appends reversing
+  rows on the bill date: a stock row out at the line's own landed cost (the replay takes it
+  back at that cost, so the average is as if it never came) and a supplier debit against the
+  purchase number; an edit then posts the new figures. The ledgers stay append-only. A closed
+  shop-day does not stop it; a locked GST period does (`PERIOD_LOCKED`). Refused when the
+  stock is already sold or moved (`STOCK_ALREADY_USED`), or while a debit note
+  (`PURCHASE_HAS_RETURNS`), sold cement lots (`PURCHASE_LOTS_SOLD`), a direct sale
+  (`PURCHASE_HAS_DIRECT_SALE`) or, for delete, a transport trip (`PURCHASE_HAS_TRIP`) points at
+  it. The audit log keeps the header as it was and a `purchase_lines` event with the old
+  lines; a deleted number is explained by that log, not reported as a gap. Migration 0046
+  drops the `purchase`, `purchase_line` and `purchase_cost` triggers from 0014.
 
 **Built (Milestone 5):** `market_rate`, `customer_rate`, `item_margin`.
 
@@ -960,7 +979,8 @@ line is the sum of its note lines.
   exactly); GST is worked out again per line with the invoice's supply kind; round-off per note.
   Stock goes back to the location it left at the cost it left at; lines delivered direct from a
   supplier restock nothing. The customer's receivable is credited against that invoice number.
-- Cancel a bill (owner only, `POST /invoices/{id}/cancel {reason}`): the bill is never deleted or
+- Cancel a bill (owner only, `POST /invoices/{id}/cancel {reason?}`; the screen asks only for a
+  confirm, no reason, and the note then reads "Bill cancelled"): the bill is never deleted or
   changed (B16). A credit note for every line, marked `cancels_invoice`, reverses all of it (stock
   back, receivable credited, GST reversed in GSTR-1 as a credit note); the bill then reads
   "Cancelled" with that note's number (`cancelled_by`). Refused when part was already returned
@@ -1066,10 +1086,11 @@ each request, so they always agree with the books.
 **Built (Milestone 14):** no new business tables. Database triggers `*_no_delete` and `*_no_edit`
 on issued documents (ADR 0010).
 
-- Issued documents (bills, credit and debit notes, purchases and their lines, payments, transfers,
-  e-way bills, e-invoices, closings, attachments, 2B imports) cannot be deleted, and the figures of
-  bills, notes, purchase lines, payments and attachments cannot be edited; only `updated_at` and
-  `updated_by` move.
+- Issued documents (bills, credit and debit notes, payments, transfers, e-way bills,
+  e-invoices, closings, attachments, 2B imports) cannot be deleted, and the figures of bills,
+  notes, payments and attachments cannot be edited; only `updated_at` and `updated_by` move.
+  Purchases were in this list until migration 0046: the owner may now edit or delete them
+  (Milestone 4 notes).
 - `python -m app.scripts.verify [--full]`, `POST /system/verify` and Settings, System: integrity
   checks listed in the ADR. `GET /system/status` (owner): database version, newest backup age
   (fails over 30 hours), file storage, e-way provider, shops whose previous day is not closed.
@@ -1389,7 +1410,7 @@ confirm AS 2).
 
 | Group | Table | Key columns |
 | --- | --- | --- |
-| Items [2] | `item` | name, category, brand (G8), hsn (8 digits), gst_rate, base_unit, size, grade, weight_per_piece_kg (G7), min_margin, is_active |
+| Items [2] | `item` | name, category, brand (G8), hsn (8 digits), gst_rate, base_unit, size, grade, weight_per_piece_kg (G7), diameter_mm, thickness_mm (pipes), min_margin, is_active |
 | Items [2] | `item_unit` | item_id, unit, factor_to_base, whole_only |
 | Prices [5] | `market_rate` | item_id, rate, effective_date, entered_by |
 | Prices [5] | `customer_rate` | party_id, item_id, rate, valid_from, valid_to |

@@ -23,7 +23,7 @@ from app.models.purchasing import Purchase
 from app.models.returns import DebitNote
 from app.models.sales import SalesInvoice
 from app.schemas.finance import WorkingCapitalOut, WorkingCapitalPoint
-from app.services import reports
+from app.services import ledgers, reports
 from app.services.finance import month_bounds
 
 MIN_DAYS = 7  # a month shorter than this has too little history to divide by
@@ -45,13 +45,7 @@ def stock_values(db: Session, dates: list[date]) -> dict[date, Decimal]:
     for on in dates:
         total = ZERO
         for moves in by_item.values():
-            upto = [
-                stock_rules.StockMove(
-                    r.entry_date, str(r.location_id), r.qty_in, r.qty_out, r.unit_cost
-                )
-                for r in moves
-                if r.entry_date <= on
-            ]
+            upto = [ledgers.as_move(r) for r in moves if r.entry_date <= on]
             if upto:
                 total += stock_rules.replay(upto).total.value
         out[on] = money(total)

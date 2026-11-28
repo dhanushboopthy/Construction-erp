@@ -38,8 +38,8 @@ export function useCreateCreditNote() {
 export function useCancelInvoice() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
-      api<CreditNote>(`/invoices/${id}/cancel`, { method: "POST", body: json({ reason }) }),
+    mutationFn: ({ id }: { id: number }) =>
+      api<CreditNote>(`/invoices/${id}/cancel`, { method: "POST", body: json({}) }),
     onSuccess: async () => {
       for (const key of ["credit-notes", "invoice", "invoices", "stock", "statement", "dues"]) {
         await client.invalidateQueries({ queryKey: [key] });

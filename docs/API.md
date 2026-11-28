@@ -679,7 +679,7 @@ with `warnings` (cash above the daily limit to one person). New codes: `LINK_*`,
 | --- | --- | --- |
 | POST | `/credit-notes` `{invoice_id, reason, lines:[{line_id, quantity}], approval_ids}` | owner, counter (own shop); after the return window: owner or a `late_return` approval |
 | GET | `/credit-notes` (`invoice_id`, `party_id`) · `/credit-notes/{id}` · `/credit-notes/{id}/pdf` | owner, accountant; counter: own shop |
-| POST | `/invoices/{id}/cancel` `{reason}`: a full credit note with `cancels_invoice`; the bill shows `cancelled_by` | owner |
+| POST | `/invoices/{id}/cancel` `{reason?}` (optional; the screen sends none): a full credit note with `cancels_invoice`; the bill shows `cancelled_by` | owner |
 | POST | `/debit-notes` `{purchase_id, reason, lines:[{line_id, quantity}]}` | owner |
 | GET | `/debit-notes` (`purchase_id`, `party_id`) · `/debit-notes/{id}` · `/debit-notes/{id}/pdf` | owner, accountant |
 
@@ -725,6 +725,8 @@ in the unit of the bill line. New error codes: `RETURN_WINDOW_CLOSED`, `RETURN_T
 | GET | `/cost-components` · POST/PATCH (owner) | owner, counter read |
 | POST | `/purchases/preview` | owner (landed cost, nothing saved) |
 | POST/GET | `/purchases` · GET `/purchases/{id}` | enter: owner, counter (own shop, if allowed); read: all, counter's own shop only; money fields owner only |
+| PUT | `/purchases/{id}` (body as POST): edit in place, same number; 409 `PURCHASE_PLACE_FIXED`, `PURCHASE_YEAR_FIXED`, `STOCK_ALREADY_USED`, `PURCHASE_HAS_RETURNS`, `PURCHASE_LOTS_SOLD`, `PURCHASE_HAS_DIRECT_SALE`, `DUPLICATE_BILL` | owner |
+| DELETE | `/purchases/{id}`: 204; stock and payable reversed; 409 as PUT, plus `PURCHASE_HAS_TRIP` | owner |
 | POST/GET | `/payments` (`Idempotency-Key` header) | create: owner; read: owner, accountant |
 | POST/GET | `/transfers` · GET `/transfers/{id}` | owner, counter (out of own shop) |
 | POST/GET | `/stock-counts` · GET `/{id}` · PUT `/{id}/lines` | owner, counter (own shop); rupee variance owner only |

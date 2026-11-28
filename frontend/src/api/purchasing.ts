@@ -68,6 +68,39 @@ export function useCreatePurchase() {
   });
 }
 
+export function usePurchase(id: number | null) {
+  return useQuery({
+    queryKey: ["purchase", id],
+    queryFn: () => api<PurchaseRow>(`/purchases/${id}`),
+    enabled: id !== null,
+  });
+}
+
+async function refreshAfterPurchaseChange(client: ReturnType<typeof useQueryClient>) {
+  for (const key of ["purchases", "purchase", "stock", "statement", "dues", "orders"]) {
+    await client.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+/** Owner only: replace a saved purchase. It keeps its number. */
+export function useUpdatePurchase() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: PurchaseCreate }) =>
+      api<PurchaseOwner>(`/purchases/${id}`, { method: "PUT", body: json(body) }),
+    onSuccess: () => refreshAfterPurchaseChange(client),
+  });
+}
+
+/** Owner only: remove a purchase; its stock and what we owe the supplier are reversed. */
+export function useDeletePurchase() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api<undefined>(`/purchases/${id}`, { method: "DELETE" }),
+    onSuccess: () => refreshAfterPurchaseChange(client),
+  });
+}
+
 export function previewPurchase(body: PurchaseCreate): Promise<PurchasePreview> {
   return api<PurchasePreview>("/purchases/preview", { method: "POST", body: json(body) });
 }

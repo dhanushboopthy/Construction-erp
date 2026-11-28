@@ -224,6 +224,14 @@ export function App({ client = queryClient }: { client?: QueryClient }) {
                   }
                 />
                 <Route
+                  path="/purchases/:purchaseId/edit"
+                  element={
+                    <RequireRole roles={["owner"]}>
+                      <PurchaseEntryPage />
+                    </RequireRole>
+                  }
+                />
+                <Route
                   path="/payments"
                   element={
                     <RequireRole roles={["owner", "counter", "accountant"]}>

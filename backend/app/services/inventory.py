@@ -85,10 +85,7 @@ def _rows_by_item(db: Session) -> dict[int, list[StockLedger]]:
 
 
 def _position(rows: list[StockLedger]) -> stock_rules.Replay | None:
-    moves = [
-        stock_rules.StockMove(r.entry_date, str(r.location_id), r.qty_in, r.qty_out, r.unit_cost)
-        for r in rows
-    ]
+    moves = [ledgers.as_move(r) for r in rows]
     try:
         return stock_rules.replay(moves)
     except stock_rules.NegativeStockError:

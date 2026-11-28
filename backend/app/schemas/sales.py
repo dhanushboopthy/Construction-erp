@@ -241,7 +241,8 @@ class InvoiceSummary(Schema):
 
 
 class InvoiceCancel(Schema):
-    reason: str = Field(min_length=3, max_length=250)
+    # Optional: the owner cancels in one step; the credit note says "Bill cancelled" without one.
+    reason: str | None = Field(default=None, max_length=250)
 
 
 class InvoiceOut(InvoiceSummary):

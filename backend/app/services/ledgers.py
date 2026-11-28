@@ -105,6 +105,20 @@ def add_party_entry(
 # ---------------------------------------------------------------------------- stock
 
 
+def as_move(row: StockLedger) -> stock_valuation.StockMove:
+    """A ledger row as the domain replays it. A purchase row going out is that purchase taken
+    back (edited or deleted), so it leaves at its own cost and the average is as if it never
+    came."""
+    return stock_valuation.StockMove(
+        row.entry_date,
+        str(row.location_id),
+        row.qty_in,
+        row.qty_out,
+        row.unit_cost,
+        takes_back_receipt=row.ref_type == StockRef.PURCHASE and row.qty_out > ZERO,
+    )
+
+
 def lock_items(db: Session, item_ids: set[int]) -> None:
     """Serialise stock-out for these items until the transaction ends (rule B13).
 
@@ -128,12 +142,7 @@ def stock_position(
         .where(StockLedger.tenant_id == current_tenant_id(db), StockLedger.item_id == item_id)
         .order_by(StockLedger.entry_date, StockLedger.id)
     ).scalars()
-    moves = [
-        stock_valuation.StockMove(
-            r.entry_date, str(r.location_id), r.qty_in, r.qty_out, r.unit_cost
-        )
-        for r in rows
-    ]
+    moves = [as_move(r) for r in rows]
     result = stock_valuation.replay(moves)
     at_location = result.by_location.get(str(location_id), ZERO) if location_id else ZERO
     return result.total, at_location
@@ -166,11 +175,7 @@ def stock_summary(
     moves: dict[int, list[stock_valuation.StockMove]] = {}
     for r in rows:
         if r.item_id in items:
-            moves.setdefault(r.item_id, []).append(
-                stock_valuation.StockMove(
-                    r.entry_date, str(r.location_id), r.qty_in, r.qty_out, r.unit_cost
-                )
-            )
+            moves.setdefault(r.item_id, []).append(as_move(r))
 
     out: list[StockItemOut | StockItemOwnerOut] = []
     for item_id, item_moves in moves.items():

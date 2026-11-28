@@ -62,4 +62,26 @@ describe("KpiCard", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByText("Dues screen")).toBeVisible();
   });
+
+  it("shrinks a figure that is wider than its column so it stays inside the card", () => {
+    // jsdom has no layout: the figure is 300px wide in a 150px column, at a 36px font.
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(150),
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300),
+      vi
+        .spyOn(window, "getComputedStyle")
+        .mockReturnValue({ fontSize: "36px" } as CSSStyleDeclaration),
+    ];
+    try {
+      render(inRouter(<KpiCard label="Customers owe" value="₹1,23,45,678.00" />));
+      expect(screen.getByText("₹1,23,45,678.00").style.fontSize).toBe("18px");
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+  });
+
+  it("leaves a figure that fits at its own size", () => {
+    render(inRouter(<KpiCard label="Net sales today" value="₹500.00" />));
+    expect(screen.getByText("₹500.00").style.fontSize).toBe("");
+  });
 });

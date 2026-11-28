@@ -134,28 +134,150 @@ describe("Purchases", () => {
   });
 });
 
-describe("Returns to the supplier", () => {
-  const OWNER_PURCHASE = {
-    ...STAFF_PURCHASE,
-    goods_value: "550000.00",
-    gst_amount: "99000.00",
-    charges_total: "0.00",
-    supplier_payable: "649000.00",
-    lines: [
-      {
-        ...STAFF_PURCHASE.lines[0],
-        rate: "55000.0000",
-        gst_rate: "18.00",
-        goods_value: "550000.00",
-        gst_amount: "99000.00",
-        charges_total: "0.00",
-        total_cost: "550000.00",
-        unit_cost: "55.0000",
-        costs: [],
-      },
-    ],
-  };
+const OWNER_PURCHASE = {
+  ...STAFF_PURCHASE,
+  goods_value: "550000.00",
+  gst_amount: "99000.00",
+  charges_total: "0.00",
+  supplier_payable: "649000.00",
+  lines: [
+    {
+      ...STAFF_PURCHASE.lines[0],
+      rate: "55000.0000",
+      gst_rate: "18.00",
+      goods_value: "550000.00",
+      gst_amount: "99000.00",
+      charges_total: "0.00",
+      total_cost: "550000.00",
+      unit_cost: "55.0000",
+      costs: [
+        {
+          id: 5,
+          component_id: 1,
+          name: "Unloading",
+          basis: "per_ton",
+          rate: "250.00",
+          total: "2500.00",
+          on_supplier_bill: false,
+        },
+      ],
+    },
+  ],
+};
 
+describe("Editing and deleting a purchase", () => {
+  it("lets the owner edit a saved purchase, filled in, and keeps its number", async () => {
+    const user = userEvent.setup();
+    const { calls } = mockApi({
+      ...session(OWNER),
+      "GET /items": () => ({ body: page([TMT_ITEM]) }),
+      "GET /parties": () => ({ body: page([SUPPLIER]) }),
+      "GET /locations": () => ({ body: [S1, G1] }),
+      "GET /cost-components": () => ({ body: COMPONENTS }),
+      "GET /purchase-orders": () => ({ body: [] }),
+      "POST /purchases/preview": () => ({ body: PREVIEW }),
+      "GET /purchases/1": () => ({ body: OWNER_PURCHASE }),
+      "PUT /purchases/1": () => ({ body: { ...OWNER_PURCHASE, supplier_payable: "519200.00" } }),
+      "GET /purchases": () => ({ body: page([OWNER_PURCHASE]) }),
+      "GET /debit-notes": () => ({ body: page([]) }),
+    });
+    renderAt("/purchases");
+    await user.click(await screen.findByRole("button", { name: "S1P/26-27/00001" }));
+    const panel = await screen.findByRole("complementary", { name: "S1P/26-27/00001" });
+    await user.click(within(panel).getByRole("button", { name: "Edit purchase" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Edit purchase S1P/26-27/00001" }),
+    ).toBeVisible();
+    expect(await screen.findByLabelText("Supplier's bill no.")).toHaveValue("B-1");
+    expect(screen.getByLabelText("Goods arrive at")).toBeDisabled();
+    expect(await screen.findByLabelText("Billed qty")).toHaveValue("10");
+    expect(screen.getByLabelText(/Rate per ton/)).toHaveValue("55000");
+    expect(screen.getByLabelText("Amount (₹)")).toHaveValue("250");
+    await user.clear(screen.getByLabelText("Billed qty"));
+    await user.type(screen.getByLabelText("Billed qty"), "8");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Changes to S1P/26-27/00001 are saved.")).toBeVisible();
+    const sent = calls.find((c) => c.method === "PUT" && c.path === "/purchases/1")?.body as {
+      bill_no: string;
+      location_id: number;
+      lines: Record<string, unknown>[];
+    };
+    expect(sent.bill_no).toBe("B-1");
+    expect(sent.location_id).toBe(1);
+    expect(sent.lines[0]).toMatchObject({
+      item_id: 10,
+      unit: "ton",
+      quantity: "8",
+      rate: "55000",
+      gst_rate: "18",
+      charges: [{ component_id: 1, amount: "250", on_supplier_bill: false }],
+    });
+    expect(calls.some((c) => c.method === "POST" && c.path === "/purchases")).toBe(false);
+  });
+
+  it("deletes a purchase after one confirm, without asking a reason", async () => {
+    const user = userEvent.setup();
+    let gone = false;
+    const { calls } = mockApi({
+      ...session(OWNER),
+      "GET /purchases": () => ({ body: page(gone ? [] : [OWNER_PURCHASE]) }),
+      "GET /debit-notes": () => ({ body: page([]) }),
+      "DELETE /purchases/1": () => {
+        gone = true;
+        return { status: 204 };
+      },
+    });
+    renderAt("/purchases");
+    await user.click(await screen.findByRole("button", { name: "S1P/26-27/00001" }));
+    const panel = await screen.findByRole("complementary", { name: "S1P/26-27/00001" });
+    await user.click(within(panel).getByRole("button", { name: "Delete purchase" }));
+    expect(within(panel).getByText(/Its stock comes out/)).toBeVisible();
+    expect(within(panel).queryByRole("textbox")).toBeNull();
+    await user.click(within(panel).getByRole("button", { name: "Delete the purchase" }));
+
+    expect(await screen.findByText("Purchase S1P/26-27/00001 is deleted.")).toBeVisible();
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+    expect(screen.queryByRole("complementary", { name: "S1P/26-27/00001" })).toBeNull();
+  });
+
+  it("shows why a purchase cannot be deleted", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      ...session(OWNER),
+      "GET /purchases": () => ({ body: page([OWNER_PURCHASE]) }),
+      "GET /debit-notes": () => ({ body: page([]) }),
+      "DELETE /purchases/1": () => ({
+        status: 409,
+        body: {
+          code: "STOCK_ALREADY_USED",
+          message: "TMT bar 12 mm Fe500D: some of this stock is already sold or moved",
+          field: null,
+          request_id: null,
+        },
+      }),
+    });
+    renderAt("/purchases");
+    await user.click(await screen.findByRole("button", { name: "S1P/26-27/00001" }));
+    const panel = await screen.findByRole("complementary", { name: "S1P/26-27/00001" });
+    await user.click(within(panel).getByRole("button", { name: "Delete purchase" }));
+    await user.click(within(panel).getByRole("button", { name: "Delete the purchase" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(/already sold or moved/);
+  });
+
+  it("offers no edit or delete to counter staff", async () => {
+    const user = userEvent.setup();
+    mockApi({ ...session(COUNTER), "GET /purchases": () => ({ body: page([STAFF_PURCHASE]) }) });
+    renderAt("/purchases");
+    await user.click(await screen.findByRole("button", { name: "S1P/26-27/00001" }));
+    const panel = await screen.findByRole("complementary", { name: "S1P/26-27/00001" });
+    expect(within(panel).queryByRole("button", { name: "Edit purchase" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Delete purchase" })).toBeNull();
+  });
+});
+
+describe("Returns to the supplier", () => {
   it("lets only the owner send goods back, with a debit note", async () => {
     const user = userEvent.setup();
     const { calls } = mockApi({

@@ -54,6 +54,23 @@ def issue(position: StockPosition, quantity: Numberish) -> StockPosition:
     return StockPosition(qty(position.quantity - q_out), position.avg_cost)
 
 
+def unreceive(position: StockPosition, quantity: Numberish, cost: Numberish) -> StockPosition:
+    """Take back stock that came in at `cost` (an edited or deleted purchase). The reverse of
+    `receive`: the average returns to what it would have been without that receipt."""
+    q_out, c_out = to_decimal(quantity), to_decimal(cost)
+    if q_out <= ZERO:
+        raise ValueError("quantity taken back must be positive")
+    if q_out > position.quantity:
+        raise NegativeStockError(
+            f"only {position.quantity} in stock, cannot take back {q_out} (rule B13)"
+        )
+    left = position.quantity - q_out
+    if left == ZERO:
+        return StockPosition(qty(left), position.avg_cost)
+    value = position.quantity * position.avg_cost - q_out * c_out
+    return StockPosition(qty(left), unit_cost(max(value / left, ZERO)))
+
+
 @dataclass(frozen=True)
 class StockMove:
     """One row of the stock ledger as the domain sees it (never edited, only appended)."""
@@ -63,6 +80,8 @@ class StockMove:
     qty_in: Decimal
     qty_out: Decimal
     unit_cost: Decimal
+    # An out that cancels a purchase's receipt goes out at its own cost, not at the average.
+    takes_back_receipt: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,7 +101,9 @@ def replay(moves: list[StockMove]) -> Replay:
     for _index, move in sorted(enumerate(moves), key=lambda p: (p[1].entry_date, p[0])):
         if move.qty_in > ZERO:
             position = receive(position, move.qty_in, move.unit_cost)
-        if move.qty_out > ZERO:
+        if move.qty_out > ZERO and move.takes_back_receipt:
+            position = unreceive(position, move.qty_out, move.unit_cost)
+        elif move.qty_out > ZERO:
             position = issue(position, move.qty_out)
         per_location[move.location] = (
             per_location.get(move.location, ZERO) + move.qty_in - move.qty_out

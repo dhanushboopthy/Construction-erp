@@ -111,3 +111,22 @@ def get_purchase(
     if not principal.can_access_location(purchase.location_id):
         raise NotFoundError("Purchase not found")
     return purchase_service.purchase_view(db, purchase, principal.sees_cost)
+
+
+@router.put("/purchases/{purchase_id}", response_model=PurchaseOwnerOut)
+def update_purchase(
+    purchase_id: int, body: PurchaseCreate, principal: OwnerOnly, db: DbSession
+) -> PurchaseOwnerOut | PurchaseOut:
+    """Owner only: replace a saved purchase's details and lines. It keeps its number; the old
+    stock and payable are reversed and the new ones posted on the bill dates."""
+    purchase = purchase_service.update(
+        db, purchase_id, body, actor_id=principal.user_id, is_owner=principal.is_owner
+    )
+    return purchase_service.purchase_view(db, purchase, with_cost=True)
+
+
+@router.delete("/purchases/{purchase_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_purchase(purchase_id: int, principal: OwnerOnly, db: DbSession) -> None:
+    """Owner only: remove a purchase. Its stock and payable are reversed; the audit trail keeps
+    it. Refused while a debit note, sold cement, a direct sale or a trip points at it."""
+    purchase_service.delete(db, purchase_id, actor_id=principal.user_id)

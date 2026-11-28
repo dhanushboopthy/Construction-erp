@@ -22,9 +22,11 @@ from app.domain import gstr
 from app.domain import numbering as numbering_rules
 from app.domain import stock_valuation as stock_rules
 from app.domain.money import ZERO
+from app.models.audit import AuditLog
 from app.models.cashbook import CashEntry
 from app.models.documents import Attachment, DailyClosing
 from app.models.enums import (
+    AuditAction,
     ClosingStatus,
     FulfilmentSource,
     LocationKind,
@@ -42,15 +44,17 @@ from app.models.sales import SalesInvoice, SalesLine
 from app.models.setup import Location
 from app.models.stock_ops import StockAdjustment, StockWritedown
 from app.schemas.system import Check, StatusOut, VerifyOut
+from app.services import ledgers
 from app.services.numbering import SERIES_SUFFIX
 from app.services.storage import StorageError, get_storage
 
 # Triggers the migrations install; the check below counts them by name.
 LEDGER_TABLES = ["stock_ledger", "party_ledger"]
+# Purchases are left out of both lists: the owner may edit or delete them (migration 0046).
 NO_DELETE = [
     "sales_invoice", "sales_line", "credit_note", "credit_note_line", "debit_note",
-    "debit_note_line", "purchase", "purchase_line", "purchase_cost", "payment",
-    "stock_transfer", "stock_transfer_line", "drop_ship_link", "eway_bill", "einvoice",
+    "debit_note_line", "payment", "stock_transfer", "stock_transfer_line", "drop_ship_link",
+    "eway_bill", "einvoice",
     "daily_closing", "attachment", "gstr2b_import", "cash_entry", "stock_adjustment",
     "stock_adjustment_line", "bad_debt_writeoff", "stock_writedown", "stock_writedown_line",
     "bank_statement", "bank_statement_line", "purchase_order", "purchase_order_line",
@@ -58,7 +62,7 @@ NO_DELETE = [
 ]  # fmt: skip
 NO_EDIT = [
     "sales_invoice", "sales_line", "credit_note", "credit_note_line", "debit_note",
-    "debit_note_line", "purchase_line", "purchase_cost", "payment", "attachment", "gstr2b_import",
+    "debit_note_line", "payment", "attachment", "gstr2b_import",
     "cash_entry", "stock_adjustment", "stock_adjustment_line", "bad_debt_writeoff",
     "stock_writedown", "stock_writedown_line", "bank_statement", "bank_statement_line",
     "purchase_order", "purchase_order_line", "goods_receipt", "goods_receipt_line",
@@ -144,11 +148,25 @@ def numbering_check(db: Session) -> Check:
         explained.setdefault(key, []).append(
             numbering_rules.skipped(event.from_value, event.to_value, event.floor_value)
         )
+    # A purchase the owner deleted leaves its number behind in the audit trail, not a gap.
+    deleted_purchases = [
+        n
+        for n in db.execute(
+            select(AuditLog.changes["number"].astext).where(
+                AuditLog.tenant_id == current_tenant_id(db),
+                AuditLog.entity == Purchase.__tablename__,
+                AuditLog.action == AuditAction.DELETE,
+            )
+        ).scalars()
+        if n
+    ]
     problems: list[str] = []
     total = 0
     for label, column in sources.items():
         numbers = [n for n in db.execute(select(column)).scalars() if n]
         total += len(numbers)
+        if column is Purchase.number:
+            numbers += deleted_purchases
         for series in gstr.document_series(numbers):
             gaps = numbering_rules.unexplained_gaps(series.gaps, explained.get(series.series, []))
             if gaps:
@@ -211,8 +229,9 @@ def ledger_check(db: Session) -> Check:
             select(func.coalesce(func.sum(CreditNote.grand_total), 0)),
         ),
         (
+            # An edited or deleted purchase leaves a reversing debit beside its credit.
             "purchases",
-            select(func.coalesce(func.sum(PartyLedger.credit), 0)).where(
+            select(func.coalesce(func.sum(PartyLedger.credit - PartyLedger.debit), 0)).where(
                 PartyLedger.ref_type == PartyRef.PURCHASE
             ),
             select(func.coalesce(func.sum(Purchase.supplier_payable), 0)),
@@ -252,11 +271,7 @@ def stock_check(db: Session) -> Check:
     ).scalars()
     by_item: dict[int, list[stock_rules.StockMove]] = {}
     for r in rows:
-        by_item.setdefault(r.item_id, []).append(
-            stock_rules.StockMove(
-                r.entry_date, str(r.location_id), r.qty_in, r.qty_out, r.unit_cost
-            )
-        )
+        by_item.setdefault(r.item_id, []).append(ledgers.as_move(r))
     negative: list[str] = []
     for item_id, moves in by_item.items():
         try:

@@ -213,17 +213,14 @@ def test_owner_cancels_a_whole_bill_without_deleting_it(client, world):
     inv = sell(client, world)
     url = f"/api/v1/invoices/{inv['id']}/cancel"
     owner = world["owner"]
-    # Counter staff cannot cancel, and a reason is needed.
-    assert (
-        client.post(url, headers=login(client, *COUNTER), json={"reason": "typo"}).status_code
-        == 403
-    )
-    assert client.post(url, headers=owner, json={"reason": "x"}).status_code == 422
+    # Counter staff cannot cancel. The owner gives no reason: one confirm on screen is enough.
+    assert client.post(url, headers=login(client, *COUNTER), json={}).status_code == 403
+    assert client.post(url, headers=owner, json={"reason": "x" * 251}).status_code == 422
 
-    made = client.post(url, headers=owner, json={"reason": "Wrong customer"})
+    made = client.post(url, headers=owner, json={})
     assert made.status_code == 201, made.text
     cn = made.json()
-    assert cn["cancels_invoice"] is True and cn["reason"] == "Bill cancelled: Wrong customer"
+    assert cn["cancels_invoice"] is True and cn["reason"] == "Bill cancelled"
     assert cn["grand_total"] == inv["grand_total"]
     # Everything is back: stock at the shop, nothing owed. The bill is still there, marked.
     assert stock_at(client, world, "tmt", "S1") == "5000.000"

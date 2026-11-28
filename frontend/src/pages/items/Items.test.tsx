@@ -87,6 +87,40 @@ describe("Items for the owner", () => {
       safety_days: null,
       units: [{ unit: "ton", factor_to_base: "1000", whole_only: false }],
     });
+    expect(sent).not.toHaveProperty("weight_per_piece_kg");
+    expect(within(panel).queryByLabelText(/Weight per piece/)).toBeNull();
+  });
+
+  it("asks a pipe's diameter and wall thickness in mm, not its weight", async () => {
+    const user = userEvent.setup();
+    const { calls } = mockApi({
+      ...session(OWNER),
+      "GET /items": () => ({ body: page([]) }),
+      "POST /items": (body) => ({
+        status: 201,
+        body: { ...TMT_ITEM, ...(body as object), id: 12, min_margin: "0" },
+      }),
+    });
+    renderAt("/items");
+
+    await user.click(await screen.findByRole("button", { name: "Add item" }));
+    const panel = await screen.findByRole("complementary", { name: "New item" });
+    expect(within(panel).queryByLabelText(/Outer diameter/)).toBeNull();
+    await user.selectOptions(within(panel).getByLabelText("Category"), "pipe");
+    expect(within(panel).queryByLabelText("Size")).toBeNull();
+    await user.type(within(panel).getByLabelText("Name"), "GI pipe 1.5 inch");
+    await user.type(within(panel).getByLabelText("HSN"), "73063090");
+    await user.type(within(panel).getByLabelText("Outer diameter (mm)"), "48.3");
+    await user.type(within(panel).getByLabelText("Wall thickness (mm)"), "60");
+    await user.click(within(panel).getByRole("button", { name: "Create item" }));
+    expect(within(panel).getByText(/wall must be thinner/)).toBeVisible();
+    await user.clear(within(panel).getByLabelText("Wall thickness (mm)"));
+    await user.type(within(panel).getByLabelText("Wall thickness (mm)"), "3.2");
+    await user.click(within(panel).getByRole("button", { name: "Create item" }));
+
+    expect(await screen.findByText("Item created.")).toBeVisible();
+    const sent = calls.find((c) => c.method === "POST" && c.path === "/items")?.body;
+    expect(sent).toMatchObject({ category: "pipe", diameter_mm: "48.3", thickness_mm: "3.2" });
   });
 
   it("checks an Excel file first and only saves after a clean check", async () => {

@@ -366,7 +366,7 @@ describe("Billing", () => {
     expect(within(panel).getByText("Profit on this bill: ₹1,000.00")).toBeVisible();
   });
 
-  it("lets the owner cancel a bill with a reason; the bill then shows as cancelled", async () => {
+  it("lets the owner cancel a bill without asking a reason; it then shows as cancelled", async () => {
     const user = userEvent.setup();
     let cancelledBy: string | null = null;
     const detail = () => ({
@@ -410,18 +410,14 @@ describe("Billing", () => {
     const panel = await screen.findByRole("complementary", { name: "S1/26-27/00001" });
     await user.click(within(panel).getByRole("button", { name: "Cancel bill" }));
     expect(within(panel).getByText(/stays on the customer's account as credit/)).toBeVisible();
-    await user.click(within(panel).getByRole("button", { name: "Cancel the bill" }));
-    expect(within(panel).getByText("Say why the bill is cancelled.")).toBeVisible();
-    await user.type(within(panel).getByLabelText("Why is it cancelled?"), "Wrong customer");
+    expect(within(panel).queryByRole("textbox")).toBeNull();
     await user.click(within(panel).getByRole("button", { name: "Cancel the bill" }));
 
     expect(
       await within(panel).findByText(/Cancelled by credit note S1C\/26-27\/00001/),
     ).toBeVisible();
     expect(within(panel).queryByRole("button", { name: "Cancel bill" })).toBeNull();
-    expect(calls.find((c) => c.path === "/invoices/7/cancel")?.body).toEqual({
-      reason: "Wrong customer",
-    });
+    expect(calls.find((c) => c.path === "/invoices/7/cancel")?.body).toEqual({});
     // The list row now carries a "Cancelled" pill (the old "B2C · Cancelled" type text is gone).
     const table = await screen.findByRole("table", { name: "Sales bills" });
     expect(within(table).getByText("Cancelled")).toBeVisible();

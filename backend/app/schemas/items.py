@@ -9,6 +9,7 @@ from app.schemas.common import Schema
 Hsn = Annotated[str, Field(pattern=r"^[0-9]{4,8}$", description="4-8 digit HSN code (G16)")]
 Rate = Annotated[Decimal, Field(ge=0, le=100, max_digits=5, decimal_places=2)]
 Factor = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=6)]
+Millimetres = Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)]
 
 
 class ItemUnitIn(Schema):
@@ -39,6 +40,8 @@ class ItemBase(Schema):
     weight_per_piece_kg: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=3)] | None = (
         None
     )
+    diameter_mm: Millimetres | None = None  # pipes
+    thickness_mm: Millimetres | None = None  # pipes
     lead_time_days: Annotated[int, Field(ge=0, le=365)] | None = None
     safety_days: Annotated[int, Field(ge=0, le=365)] | None = None
 
@@ -80,6 +83,8 @@ class ItemUpdate(Schema):
     weight_per_piece_kg: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=3)] | None = (
         None
     )
+    diameter_mm: Millimetres | None = None
+    thickness_mm: Millimetres | None = None
     min_margin: Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4)] | None = None
     lead_time_days: Annotated[int, Field(ge=0, le=365)] | None = None
     safety_days: Annotated[int, Field(ge=0, le=365)] | None = None

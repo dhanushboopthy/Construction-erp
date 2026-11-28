@@ -3157,9 +3157,19 @@ export interface paths {
         };
         /** Get Purchase */
         get: operations["get_purchase_api_v1_purchases__purchase_id__get"];
-        put?: never;
+        /**
+         * Update Purchase
+         * @description Owner only: replace a saved purchase's details and lines. It keeps its number; the old
+         *     stock and payable are reversed and the new ones posted on the bill dates.
+         */
+        put: operations["update_purchase_api_v1_purchases__purchase_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Purchase
+         * @description Owner only: remove a purchase. Its stock and payable are reversed; the audit trail keeps
+         *     it. Refused while a debit note, sold cement, a direct sale or a trip points at it.
+         */
+        delete: operations["delete_purchase_api_v1_purchases__purchase_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7896,7 +7906,7 @@ export interface components {
         /** InvoiceCancel */
         InvoiceCancel: {
             /** Reason */
-            reason: string;
+            reason?: string | null;
         };
         /** InvoiceCreate */
         InvoiceCreate: {
@@ -8439,6 +8449,10 @@ export interface components {
             grade?: string | null;
             /** Weight Per Piece Kg */
             weight_per_piece_kg?: number | string | null;
+            /** Diameter Mm */
+            diameter_mm?: number | string | null;
+            /** Thickness Mm */
+            thickness_mm?: number | string | null;
             /** Lead Time Days */
             lead_time_days?: number | null;
             /** Safety Days */
@@ -8486,6 +8500,10 @@ export interface components {
             grade?: string | null;
             /** Weight Per Piece Kg */
             weight_per_piece_kg?: string | null;
+            /** Diameter Mm */
+            diameter_mm?: string | null;
+            /** Thickness Mm */
+            thickness_mm?: string | null;
             /** Lead Time Days */
             lead_time_days?: number | null;
             /** Safety Days */
@@ -8524,6 +8542,10 @@ export interface components {
             grade?: string | null;
             /** Weight Per Piece Kg */
             weight_per_piece_kg?: string | null;
+            /** Diameter Mm */
+            diameter_mm?: string | null;
+            /** Thickness Mm */
+            thickness_mm?: string | null;
             /** Lead Time Days */
             lead_time_days?: number | null;
             /** Safety Days */
@@ -8583,6 +8605,10 @@ export interface components {
             grade?: string | null;
             /** Weight Per Piece Kg */
             weight_per_piece_kg?: number | string | null;
+            /** Diameter Mm */
+            diameter_mm?: number | string | null;
+            /** Thickness Mm */
+            thickness_mm?: number | string | null;
             /** Min Margin */
             min_margin?: number | string | null;
             /** Lead Time Days */
@@ -28322,6 +28348,160 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseOwnerOut"] | components["schemas"]["PurchaseOut"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_purchase_api_v1_purchases__purchase_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchase_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOwnerOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_purchase_api_v1_purchases__purchase_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchase_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
